@@ -15,7 +15,15 @@ export function CohortGate({ children }: { children: ReactNode }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  if (!COHORT_GATE || joined) return children;
+  // invite links bypass the gate — the inviter IS the admission. Without
+  // this, every shared link dead-ends at an email form and the growth
+  // loop the invites exist for never closes.
+  const hasInvite =
+    typeof location !== "undefined" &&
+    location.pathname === "/join" &&
+    location.hash.length > 1;
+
+  if (!COHORT_GATE || joined || hasInvite) return children;
 
   const submit = () => {
     const value = email.trim();

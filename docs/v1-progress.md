@@ -65,6 +65,14 @@ The handoff mechanism across hourly passes. Rules for the pass session:
 
 ## Log
 
+- 2026-11-28 — pass 6: no-auth join — invite recipients bypass the cohort
+  gate (the inviter IS the admission), "Join instantly" creates a
+  device-mode identity with zero passkey ceremony, passkey becomes the
+  opt-in upgrade. Fixed two real bugs the E2E exposed: join raced the
+  relay connection (identity publishes before the socket is up), and
+  RSVP/event-form were gated on connectivity despite the outbox. E2E
+  harnesses now live in tools/e2e.
+
 - 2026-11-28 — pass 5: outbox — offline writes sign+queue in the same
   device-local kv, apply optimistically through the live ingest path, and
   flush on reconnect. event/new renders offline now (found via E2E: the

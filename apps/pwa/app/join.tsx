@@ -4,9 +4,9 @@ import { useState } from "react";
 import { useStore } from "@nanostores/react";
 import { useRouter } from "one";
 import { Button, Spinner, Text, XStack, YStack } from "tamagui";
-import { $identity, joinCircle } from "@klk/core";
+import { $connected, $identity, joinCircle } from "@klk/core";
 import { palette, useMountEffect } from "@klk/ui";
-import { createAndConnect } from "../src/boot.ts";
+import { createAndConnect, createAndConnectDevice } from "../src/boot.ts";
 import { notify } from "../src/notify";
 
 export default function Join() {
@@ -26,25 +26,43 @@ export default function Join() {
     // guests hold at the CTA until identity exists — join fires the
     // moment one is created (or was already stored).
     let done = false;
-    const stop = $identity.subscribe((id) => {
-      if (id === null || done) return;
+    const attempt = () => {
+      if (done) return;
+      if ($identity.get() === null) return;
+      // connect() publishes the identity before the relay socket is up —
+      // joining into a dead socket throws, so wait for the live connection.
+      if (!$connected.get()) return;
       done = true;
       joinCircle(`#${frag}`)
         .then((c) => {
           notify("You're in — welcome to the circle");
           router.replace(`/circle/${encodeURIComponent(c.coord)}` as never);
         })
-        .catch(() => setErr("Couldn't open this invite — the link may be incomplete."));
-    });
+        .catch(() => {
+          done = false;
+          setErr("Couldn't open this invite — the link may be incomplete.");
+        });
+    };
+    const stopId = $identity.subscribe(attempt);
+    const stopConn = $connected.subscribe(attempt);
     return () => {
       done = true;
-      stop();
+      stopId();
+      stopConn();
     };
   });
 
   const create = () => {
     setBusy(true);
     createAndConnect().catch((e) => {
+      setBusy(false);
+      setErr(e instanceof Error ? e.message : String(e));
+    });
+  };
+
+  const joinInstantly = () => {
+    setBusy(true);
+    createAndConnectDevice().catch((e) => {
       setBusy(false);
       setErr(e instanceof Error ? e.message : String(e));
     });
@@ -73,10 +91,20 @@ export default function Join() {
             You're invited
           </Text>
           <Text fontSize={14} color={palette.muted} textAlign="center" maxWidth={320}>
-            Create an identity on this device to join — your device will ask to save a passkey.
+            No account needed — your identity stays on this device.
           </Text>
-          <Button backgroundColor={palette.ink} color="white" disabled={busy} onPress={create}>
-            {busy ? "Creating…" : "Create identity"}
+          <Button backgroundColor={palette.ink} color="white" disabled={busy} onPress={joinInstantly}>
+            {busy ? "Joining…" : "Join instantly"}
+          </Button>
+          <Button
+            size="$3"
+            borderWidth={1}
+            borderColor={palette.border}
+            color={palette.ink}
+            disabled={busy}
+            onPress={create}
+          >
+            Use a passkey instead
           </Button>
         </>
       ) : (
