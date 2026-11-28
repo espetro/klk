@@ -9,11 +9,15 @@ export interface InvitePayload {
   coord: string;
   invite: string;
   key?: CircleKey;
+  /** the relay the circle lives on — invitees connect there so the
+   * invite works across a multi-relay fabric (regional shards). */
+  relay?: string;
 }
 
 export function encodeInvite(p: InvitePayload): string {
   const body: Record<string, string> = { c: p.coord, i: p.invite };
   if (p.key !== undefined) body.k = circleKeyToHex(p.key);
+  if (p.relay !== undefined) body.r = p.relay;
   return `#${b64urlEncode(JSON.stringify(body))}`;
 }
 
@@ -25,6 +29,7 @@ export function decodeInvite(fragment: string): InvitePayload {
   }
   const out: InvitePayload = { coord: parsed.c, invite: parsed.i };
   if (parsed.k !== undefined) out.key = circleKeyFromHex(parsed.k);
+  if (parsed.r !== undefined) out.relay = parsed.r;
   return out;
 }
 
