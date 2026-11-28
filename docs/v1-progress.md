@@ -38,8 +38,8 @@ The handoff mechanism across hourly passes. Rules for the pass session:
 - [x] No-auth join flow polish: guest joins event via link, zero friction
 - [ ] Multi-relay config — slice 1 DONE (invite links encode the circle's
   relay, join adopts it into a device override, reload-guarded); still
-  open: profile UI to view/change/clear the relay, simultaneous
-  multi-relay connections, per-circle relay pinning
+  open: simultaneous multi-relay connections, per-circle relay
+  pinning. Profile relay settings row DONE (view/change/clear override)
 - [x] Relay sharding research → `docs/research/relay-sharding.md`
 
 ## Phase 3 — public circles + discovery
@@ -73,6 +73,11 @@ The handoff mechanism across hourly passes. Rules for the pass session:
       migration)
 
 ## Log
+
+- 2026-11-28 — pass 9: profile relay settings — the override is now
+  user-visible and reversible (view effective relay + override tag,
+  change to another server, clear back to default; reloads to reconnect
+  all stores). E2E tools/e2e/relay-settings.mjs green.
 
 - 2026-11-28 — pass 8: multi-relay slice 1 — invite payload carries `r`
   (the circle's relay), join adopts it into localStorage override +
