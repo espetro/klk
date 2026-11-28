@@ -65,6 +65,12 @@ The handoff mechanism across hourly passes. Rules for the pass session:
 
 ## Log
 
+- 2026-11-28 — pass 5: outbox — offline writes sign+queue in the same
+  device-local kv, apply optimistically through the live ingest path, and
+  flush on reconnect. event/new renders offline now (found via E2E: the
+  form was gated on connectivity). Proof: post event with relay killed →
+  visible instantly → relay restart → outbox empties → event persists.
+
 - 2026-11-28 — pass 4: local-first cache slice 1 — domain stores hydrate
   from device-local kv snapshot (debounced write-through), relay-connect
   failure no longer kills boot (background retry 5/15/45s + discovery),
