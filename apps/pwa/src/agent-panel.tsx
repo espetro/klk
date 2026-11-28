@@ -9,6 +9,7 @@ import type { AgentScopeInfo } from "@klk/core";
 import { npubDecode } from "@klk/proto";
 import { palette } from "@klk/ui";
 import { notify } from "./notify";
+import { useUrlFlag } from "./url-state.ts";
 
 const CAPS = [
   { id: "read", label: "Read what you can see" },
@@ -34,7 +35,7 @@ export const AgentPanel = ({
   tier: "hosted" | "sealed";
   connected: boolean;
 }) => {
-  const [expanded, setExpanded] = useState(false);
+  const [expanded, setExpanded] = useUrlFlag("agents");
   const [scopes, setScopes] = useState<AgentScopeInfo[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [agentInput, setAgentInput] = useState("");

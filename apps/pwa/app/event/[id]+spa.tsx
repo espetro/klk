@@ -27,6 +27,7 @@ import {
 } from "@klk/ui";
 import type { EventFormValues } from "@klk/ui";
 import { assistState } from "../../src/assist.ts";
+import { useUrlFlag } from "../../src/url-state.ts";
 import { $bootState, createAndConnect } from "../../src/boot.ts";
 import { APP_ORIGIN } from "../../src/config.ts";
 import { notify } from "../../src/notify";
@@ -52,7 +53,7 @@ export default function EventDetail() {
   const rsvps = useStore($rsvps)[`${coord}:${eventId}`] ?? [];
   const suggestions = useStore($suggestions)[`${coord}:${eventId}`] ?? [];
   const bootState = useStore($bootState);
-  const [suggesting, setSuggesting] = useState(false);
+  const [suggesting, setSuggesting] = useUrlFlag("suggest");
   const [suggestDraft, setSuggestDraft] = useState<Partial<EventFormValues> | undefined>(undefined);
   const [suggestNonce, setSuggestNonce] = useState(0);
 
