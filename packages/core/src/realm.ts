@@ -35,6 +35,7 @@ import type { CircleKey, Filter, Keypair } from "@klk/proto";
 import type { CalendarEvent, Circle, Profile, RSVP, Suggestion } from "./domain.ts";
 import { circleFromDef } from "./domain.ts";
 import { getLogger } from "./log.ts";
+import { cacheRead, cacheWrite } from "./cache.ts";
 import { storage } from "./storage";
 import { usernameFor } from "./username.ts";
 
@@ -142,12 +143,33 @@ export interface Realm {
 export function createRealm(): Realm {
   // Domain state (nanostores — framework-free, shared by app + agent surface)
   const $identity = atom<Keypair | null>(null);
-  const $circles = map<Record<string, Circle>>({});
-  const $events = map<Record<string, CalendarEvent[]>>({});
-  const $rsvps = map<Record<string, RSVP[]>>({});
-  const $suggestions = map<Record<string, Suggestion[]>>({});
-  const $profiles = map<Record<string, Profile>>({});
-  const $contacts = atom<string[]>([]);
+  // cache-first: hydrate synchronously from the device-local snapshot so
+  // the UI renders instantly and stays readable when the relay is down.
+  // Write-through is debounced — replaceable events pour in during sync.
+  const $circles = map<Record<string, Circle>>(cacheRead("circles") ?? {});
+  const $events = map<Record<string, CalendarEvent[]>>(cacheRead("events") ?? {});
+  const $rsvps = map<Record<string, RSVP[]>>(cacheRead("rsvps") ?? {});
+  const $suggestions = map<Record<string, Suggestion[]>>(cacheRead("suggestions") ?? {});
+  const $profiles = map<Record<string, Profile>>(cacheRead("profiles") ?? {});
+  const $contacts = atom<string[]>(cacheRead("contacts") ?? []);
+
+  const persist = (() => {
+    const timers = new Map<string, ReturnType<typeof setTimeout>>();
+    return (key: string, read: () => unknown) => {
+      const prev = timers.get(key);
+      if (prev !== undefined) clearTimeout(prev);
+      timers.set(
+        key,
+        setTimeout(() => cacheWrite(key, read()), 400),
+      );
+    };
+  })();
+  $circles.listen((v) => persist("circles", () => v));
+  $events.listen((v) => persist("events", () => v));
+  $rsvps.listen((v) => persist("rsvps", () => v));
+  $suggestions.listen((v) => persist("suggestions", () => v));
+  $profiles.listen((v) => persist("profiles", () => v));
+  $contacts.listen((v) => persist("contacts", () => v));
   const $connected = atom(false);
 
   let relay: KlkRelay | null = null;
@@ -189,13 +211,41 @@ export function createRealm(): Realm {
   async function connect(identity: Keypair | null, opts: ClientOptions): Promise<void> {
     const guest = identity === null;
     const kp = identity ?? generateKeypair();
-    relay = await KlkRelay.connect(opts.relayUrl, kp.secretKey);
     $identity.set(guest ? null : kp);
+    const attempt = async (): Promise<boolean> => {
+      try {
+        relay = await KlkRelay.connect(opts.relayUrl, kp.secretKey);
+        return true;
+      } catch {
+        return false;
+      }
+    };
+    if (!(await attempt())) {
+      // offline boot — cached data is hydrated already; writes throw
+      // through requireRelay until a reconnect succeeds. Retry a few
+      // times in the background so a relay blip doesn't need a reload.
+      $connected.set(false);
+      for (const delay of [5000, 15000, 45000]) {
+        setTimeout(() => {
+          if (relay === null) {
+            void attempt().then((ok) => {
+              if (ok) connectOk(guest, kp);
+            });
+          }
+        }, delay);
+      }
+      return;
+    }
+    connectOk(guest, kp);
+  }
+
+  function connectOk(guest: boolean, kp: Keypair): void {
     $connected.set(true);
     if (!guest) {
       // my profile + contact graph ride the same boot
       void fetchProfiles([kp.pubkey]).catch(() => {});
       void restoreContacts().catch(() => {});
+      void discoverCircles().catch(() => {});
     }
   }
 

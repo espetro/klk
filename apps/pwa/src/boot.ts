@@ -60,7 +60,7 @@ export const boot = async (): Promise<void> => {
     // no stored identity → guest mode: connect anonymously, browse for
     // free, create an identity only when the first write needs one
     await connect(kp, { relayUrl: RELAY_URL });
-    if (kp !== null) await discoverCircles();
+    if (kp !== null) await discoverCircles().catch(() => {});
     setState("ready");
   } catch (e) {
     if (e instanceof PasskeyRequired) {
@@ -82,7 +82,7 @@ export const unlock = async (): Promise<void> => {
       return;
     }
     await connect(kp, { relayUrl: RELAY_URL });
-    await discoverCircles();
+    await discoverCircles().catch(() => {});
     setState("ready");
   } catch (e) {
     setState("locked", e instanceof Error ? e.message : String(e));
