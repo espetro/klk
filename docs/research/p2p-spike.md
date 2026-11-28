@@ -7,10 +7,10 @@ Status: spike conclusion, 2026-11-28. Feeds phase-2 implementation items.
 "Local-first" in the v1 spec means two distinct things, and they split cleanly:
 
 1. **Offline reads** — the app shows circles, events, RSVPs when the relay
-   is down or the device is offline. This is a *cache* problem, not a P2P
+   is down or the device is offline. This is a _cache_ problem, not a P2P
    problem.
 2. **Offline writes + sync** — RSVP'ing or drafting while offline, and
-   having it converge later. This is an *outbox + merge* problem. True
+   having it converge later. This is an _outbox + merge_ problem. True
    device-to-device P2P is only needed when "later" never comes because
    the relay is gone for good — a much rarer case.
 
@@ -76,7 +76,7 @@ True offline device-to-device sync. Options ranked by fit:
 3. **libp2p full mesh**: heavyweight, another universe of deps (and
    bundle size), unjustifiable against <1GB VPS + PWA constraints.
 
-Key security insight that makes mesh *safe* here: sealed events are
+Key security insight that makes mesh _safe_ here: sealed events are
 end-to-end ciphertext, so gossiping them through untrusted peers leaks
 nothing (metadata aside — same as relays today). Hosted events should
 NOT mesh-replicate by default: plaintext through untrusted peers breaks

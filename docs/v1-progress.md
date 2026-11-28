@@ -25,24 +25,24 @@ The handoff mechanism across hourly passes. Rules for the pass session:
 
 ## Phase 2 — shareable-core
 
-- [ ] P2P/local-first spike → `docs/research/p2p-spike.md`
+- [x] P2P/local-first spike → `docs/research/p2p-spike.md`
 - [ ] Local-first cache hardening per spike outcome (outbox, offline
       reads, reconnect sync)
 - [ ] tanstack-query over relay reads
 - [ ] No-auth join flow polish: guest joins event via link, zero friction
 - [ ] Multi-relay config: regional default server, user-addable servers
-- [ ] Relay sharding research → `docs/research/relay-sharding.md`
+- [x] Relay sharding research → `docs/research/relay-sharding.md`
 
 ## Phase 3 — public circles + discovery
 
-- [ ] Recommendation research → `docs/research/recommendation.md`
+- [x] Recommendation research → `docs/research/recommendation.md`
 - [ ] Public circles: anyone-can-post events
 - [ ] Visibility/recommendation surface
 - [ ] Friends management
 
 ## Phase 4 — agent companion
 
-- [ ] ACP vs in-app harness evaluation → `docs/research/agent-companion.md`
+- [x] ACP vs in-app harness evaluation → `docs/research/agent-companion.md`
 - [ ] In-app harness (builds on shipped AI integration)
 - [ ] Member-facing agent activity view (deferred from v0 spec §5)
 
