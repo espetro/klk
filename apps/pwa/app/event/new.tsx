@@ -44,7 +44,7 @@ export default function NewEvent() {
             Create identity
           </Button>
         </YStack>
-      ) : connected ? (
+      ) : me !== null ? (
         <>
           <AiAssistBox
             available={assist.transport !== null}
@@ -76,9 +76,10 @@ export default function NewEvent() {
             }}
           />
         </>
-      ) : (
-        <Text fontSize={14} color={palette.muted}>
-          Connecting…
+      ) : null}
+      {connected ? null : (
+        <Text fontSize={13} color={palette.muted}>
+          Offline — the event posts when the relay is back.
         </Text>
       )}
       {err !== undefined ? (

@@ -30,12 +30,14 @@ import {
   open as cryptoOpen,
   scopeCoord,
   seal as cryptoSeal,
+  sign,
 } from "@klk/proto";
-import type { CircleKey, Filter, Keypair } from "@klk/proto";
+import type { CircleKey, EventTemplate, Filter, Keypair } from "@klk/proto";
 import type { CalendarEvent, Circle, Profile, RSVP, Suggestion } from "./domain.ts";
 import { circleFromDef } from "./domain.ts";
 import { getLogger } from "./log.ts";
 import { cacheRead, cacheWrite } from "./cache.ts";
+import { outboxAdd, outboxList, outboxRemove } from "./outbox.ts";
 import { storage } from "./storage";
 import { usernameFor } from "./username.ts";
 
@@ -242,6 +244,7 @@ export function createRealm(): Realm {
   function connectOk(guest: boolean, kp: Keypair): void {
     $connected.set(true);
     if (!guest) {
+      void flushOutbox().catch(() => {});
       // my profile + contact graph ride the same boot
       void fetchProfiles([kp.pubkey]).catch(() => {});
       void restoreContacts().catch(() => {});
@@ -522,13 +525,12 @@ export function createRealm(): Realm {
   // ---------- events ----------
 
   async function postEvent(input: NewEventInput): Promise<CalendarEvent> {
-    const r = requireRelay();
     const id = input.id ?? `e-${Math.random().toString(36).slice(2, 10)}`;
     const key = getCircleKey(input.coord);
     const sealed =
       key !== undefined && input.summary !== undefined ? cryptoSeal(key, input.summary) : undefined;
 
-    const res = await r.publish(
+    await publishOrQueue(
       buildCalendarEvent({
         id,
         coord: input.coord,
@@ -545,8 +547,8 @@ export function createRealm(): Realm {
             ? { summary: input.summary }
             : {}),
       }),
+      input.coord,
     );
-    if (!res.ok) throw new Error(`publish event: ${res.reason}`);
 
     const cal = toCalendarEvent(
       {
@@ -567,20 +569,17 @@ export function createRealm(): Realm {
   }
 
   async function setRsvp(coord: string, eventId: string, status: RSVP["status"]): Promise<void> {
-    const r = requireRelay();
-    const res = await r.publish(buildRSVP({ eventId, coord, status }));
-    if (!res.ok) throw new Error(`publish rsvp: ${res.reason}`);
+    await publishOrQueue(buildRSVP({ eventId, coord, status }), coord);
   }
 
   // ---------- suggestions ----------
 
   /** A member proposes a change on a `suggestable` event (kind 31926). */
   async function suggestChange(input: SuggestChangeInput): Promise<void> {
-    const r = requireRelay();
     const key = getCircleKey(input.coord);
     const sealed =
       key !== undefined && input.note !== undefined ? cryptoSeal(key, input.note) : undefined;
-    const res = await r.publish(
+    await publishOrQueue(
       buildSuggestion({
         eventId: input.eventId,
         coord: input.coord,
@@ -595,8 +594,8 @@ export function createRealm(): Realm {
             ? { summary: input.note }
             : {}),
       }),
+      input.coord,
     );
-    if (!res.ok) throw new Error(`publish suggestion: ${res.reason}`);
   }
 
   /** The event creator accepts a suggestion — republish the event with the
@@ -742,17 +741,17 @@ export function createRealm(): Realm {
   /** Publish my profile card. Fields left out keep their published value. */
   async function publishProfile(input: ProfileInput): Promise<void> {
     const kp = requireIdentity();
-    const r = requireRelay();
     const existing = $profiles.get()[kp.pubkey];
-    const res = await r.publish(
-      buildProfile({
-        name: input.name ?? existing?.name,
-        username: input.username ?? existing?.username ?? usernameFor(kp.pubkey),
-        city: input.city ?? existing?.city,
-      }),
-    );
-    if (!res.ok) throw new Error(`publish profile: ${res.reason}`);
-    await fetchProfiles([kp.pubkey]);
+    const merged = {
+      name: input.name ?? existing?.name,
+      username: input.username ?? existing?.username ?? usernameFor(kp.pubkey),
+      city: input.city ?? existing?.city,
+    };
+    await publishOrQueue(buildProfile(merged));
+    // optimistic: profile is kind-0 replaceable, so whatever the relay
+    // echoes later converges to this same shape.
+    $profiles.setKey(kp.pubkey, { ...existing, ...merged, pubkey: kp.pubkey } as Profile);
+    if (relay !== null && $connected.get()) await fetchProfiles([kp.pubkey]);
   }
 
   async function restoreContacts(): Promise<void> {
@@ -767,9 +766,7 @@ export function createRealm(): Realm {
   }
 
   async function saveContacts(pubkeys: string[]): Promise<void> {
-    const r = requireRelay();
-    const res = await r.publish(buildContacts([...new Set(pubkeys)]));
-    if (!res.ok) throw new Error(`publish contacts: ${res.reason}`);
+    await publishOrQueue(buildContacts([...new Set(pubkeys)]));
     $contacts.set([...new Set(pubkeys)]);
   }
 
@@ -802,6 +799,41 @@ export function createRealm(): Realm {
   function requireRelay(): KlkRelay {
     if (relay === null) throw new Error("not connected");
     return relay;
+  }
+
+  /**
+   * Publish when online; when offline (or the publish socket is gone), sign
+   * now, queue for the next connect, and apply optimistically through the
+   * same ingest path live events use — the UI behaves as if it succeeded.
+   * Only queued offline: a relay that answers with a rejection means the
+   * write would never land, so that error still throws.
+   */
+  async function publishOrQueue(tpl: EventTemplate, coord?: string): Promise<void> {
+    const kp = requireIdentity();
+    const r = relay;
+    if (r !== null && $connected.get()) {
+      const res = await r.publish(tpl);
+      if (!res.ok) throw new Error(`publish: ${res.reason}`);
+      return;
+    }
+    const ev = sign(tpl, kp.secretKey);
+    outboxAdd(ev);
+    if (coord !== undefined) ingestEvent(coord, ev);
+  }
+
+  async function flushOutbox(): Promise<void> {
+    const r = relay;
+    if (r === null) return;
+    const pending = outboxList();
+    if (pending.length === 0) return;
+    const done = new Set<string>();
+    for (const ev of pending) {
+      // re-signing is deterministic (created_at frozen) — same id, so the
+      // relay dedupe of replaceable kinds stays correct.
+      const res = await r.publish(ev);
+      if (res.ok) done.add(ev.id);
+    }
+    if (done.size > 0) outboxRemove(done);
   }
 
   return {

@@ -1,5 +1,7 @@
 import type { EventTemplate, NostrEvent } from "nostr-tools";
 import { finalizeEvent } from "nostr-tools";
+
+export type { EventTemplate, NostrEvent } from "nostr-tools";
 import {
   KIND_AGENT_SCOPE,
   KIND_CALENDAR_EVENT,
