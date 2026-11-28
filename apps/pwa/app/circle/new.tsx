@@ -101,7 +101,7 @@ export default function NewCircle() {
                         color={active ? "#FFFFFF" : palette.ink}
                         onPress={() => tierField.onChange(t)}
                       >
-                        {t === "hosted" ? "Connected" : "Sealed"}
+                        {t === "hosted" ? "Hosted" : "Sealed"}
                       </Button>
                     );
                   })}
