@@ -17,6 +17,7 @@ import { loadAiSettings } from "@klk/ai";
 import { AiSettingsForm, ProfileIdentityForm } from "../src/profile-forms.tsx";
 import { Field, ShareActions, palette } from "@klk/ui";
 import { createAndConnect, signOut } from "../src/boot.ts";
+import { RelaySettings } from "../src/relay-settings.tsx";
 import { reportBug } from "../src/analytics";
 import { APP_ORIGIN, RELAY_URL } from "../src/config.ts";
 import { notify } from "../src/notify";
@@ -54,17 +55,7 @@ export default function Profile() {
         >
           Create identity
         </Button>
-        <XStack gap="$2" alignItems="center">
-          <YStack
-            width={8}
-            height={8}
-            borderRadius={4}
-            backgroundColor={connected ? "#346538" : "#9F2F2D"}
-          />
-          <Text fontSize={13} color={palette.muted}>
-            {connected ? "Connected" : "Disconnected"} · {RELAY_URL}
-          </Text>
-        </XStack>
+        <RelaySettings />
       </YStack>
     );
   }
@@ -265,17 +256,7 @@ export default function Profile() {
             Send report
           </Button>
         </YStack>
-        <XStack gap="$2" alignItems="center">
-          <YStack
-            width={8}
-            height={8}
-            borderRadius={4}
-            backgroundColor={connected ? "#346538" : "#9F2F2D"}
-          />
-          <Text fontSize={13} color={palette.muted}>
-            {connected ? "Connected" : "Disconnected"} · {RELAY_URL}
-          </Text>
-        </XStack>
+        <RelaySettings />
         <Button
           borderRadius={6}
           borderWidth={1}
