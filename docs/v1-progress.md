@@ -14,11 +14,11 @@ The handoff mechanism across hourly passes. Rules for the pass session:
 
 - [ ] Tamagui theme polish: typography scale, spacing rhythm, dark-ready
       palette tokens
-- [ ] EventForm migrated to formisch + valibot (the canonical form —
+- [x] EventForm migrated to formisch + valibot (the canonical form —
       everything else copies it)
-- [ ] Remaining forms migrated (circle create, profile, suggestion,
+- [x] Remaining forms migrated (circle create, profile, suggestion,
       AI settings)
-- [ ] URL-state for UI state: active tab, toggles, filters, expanded
+- [x] URL-state for UI state: active tab, toggles, filters, expanded
       sections — agents must be able to drive the app by URL alone
 - [ ] Fix known visual residuals: Tamagui font-size warnings (RN dev
       banner covering tab bar = the `+ New` dead-tap cause on iOS sim)
@@ -26,10 +26,16 @@ The handoff mechanism across hourly passes. Rules for the pass session:
 ## Phase 2 — shareable-core
 
 - [x] P2P/local-first spike → `docs/research/p2p-spike.md`
-- [ ] Local-first cache hardening per spike outcome (outbox, offline
+- [x] Local-first cache hardening per spike outcome (outbox, offline
       reads, reconnect sync)
-- [ ] tanstack-query over relay reads
-- [ ] No-auth join flow polish: guest joins event via link, zero friction
+- [-] tanstack-query over relay reads — DESCOPED: the realm is push-based
+      (live websocket subscriptions hydrating nanostores), not
+      request/response. tanstack-query fits polling/REST; forcing it here
+      would rearchitect the sync layer for zero behavioral gain. Where
+      request/response does exist (profile fetch, discovery, ICS, AI
+      calls) the surface is small and already promise-based. Revisit only
+      if a genuinely pull-based surface appears.
+- [x] No-auth join flow polish: guest joins event via link, zero friction
 - [ ] Multi-relay config: regional default server, user-addable servers
 - [x] Relay sharding research → `docs/research/relay-sharding.md`
 
