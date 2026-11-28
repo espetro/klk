@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { useStore } from "@nanostores/react";
+import { Field as FormField, handleSubmit, useForm } from "@formisch/react";
+import * as v from "valibot";
 import { useRouter } from "one";
 import { Button, Input, Text, XStack, YStack } from "tamagui";
 import { $connected, $identity, createCircle } from "@klk/core";
@@ -8,9 +10,13 @@ import type { CircleTier } from "@klk/proto";
 import { createAndConnect } from "../../src/boot.ts";
 import { notify } from "../../src/notify";
 
+const circleSchema = v.object({
+  name: v.pipe(v.string(), v.trim(), v.minLength(1, "Name your circle")),
+  tier: v.picklist(["hosted", "sealed"]),
+});
+
 export default function NewCircle() {
-  const [name, setName] = useState("");
-  const [tier, setTier] = useState<CircleTier>("hosted");
+  const form = useForm({ schema: circleSchema, initialInput: { name: "", tier: "hosted" } });
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string>();
   const connected = useStore($connected);
@@ -39,66 +45,83 @@ export default function NewCircle() {
     );
   }
 
-  const submit = async () => {
-    if (name.trim() === "") return;
+  const submit = handleSubmit(form, async (output) => {
     setBusy(true);
     setErr(undefined);
     try {
-      const c = await createCircle(name.trim(), tier);
+      const c = await createCircle(output.name, output.tier as CircleTier);
       notify("Circle created — share the invite link");
       router.replace(`/circle/${encodeURIComponent(c.coord)}` as never);
     } catch (e) {
       setErr(e instanceof Error ? e.message : String(e));
       setBusy(false);
     }
-  };
+  });
 
   return (
     <YStack gap="$5" paddingTop="$6">
       <Text fontSize={26} fontWeight="700" color={palette.ink} letterSpacing={-0.4}>
         New circle
       </Text>
-      <Field label="Name">
-        <Input
-          value={name}
-          onChangeText={setName}
-          placeholder="Weekend crew"
-          borderColor={palette.border}
-          backgroundColor={palette.surface}
-        />
-      </Field>
-      <Field label="Privacy">
-        <XStack gap="$2">
-          {(["hosted", "sealed"] as const).map((t) => {
-            const active = tier === t;
-            return (
-              <Button
-                key={t}
-                flex={1}
-                borderRadius={6}
-                backgroundColor={active ? palette.ink : palette.surface}
-                borderWidth={1}
-                borderColor={active ? palette.ink : palette.border}
-                color={active ? "#FFFFFF" : palette.ink}
-                onPress={() => setTier(t)}
-              >
-                {t === "hosted" ? "Connected" : "Sealed"}
-              </Button>
-            );
-          })}
-        </XStack>
-      </Field>
-      <Text fontSize={13} color={palette.muted} lineHeight={19}>
-        {tier === "sealed"
-          ? "Locked end-to-end — only users' devices can read what's inside. Agents and calendar sync can't help here."
-          : "The relay can read this circle — that's what lets agents and calendar sync work."}
-      </Text>
+      <FormField of={form} path={["name"]}>
+        {(field) => (
+          <Field label="Name">
+            <Input
+              value={(field.input as string | undefined) ?? ""}
+              onChangeText={field.onChange}
+              placeholder="Weekend crew"
+              borderColor={field.errors !== null ? "#9F2F2D" : palette.border}
+              backgroundColor={palette.surface}
+            />
+            {field.errors !== null ? (
+              <Text fontSize={12} color="#9F2F2D">
+                {field.errors[0]}
+              </Text>
+            ) : null}
+          </Field>
+        )}
+      </FormField>
+      <FormField of={form} path={["tier"]}>
+        {(tierField) => {
+          const tier = (tierField.input as CircleTier | undefined) ?? "hosted";
+          return (
+            <>
+              <Field label="Privacy">
+                <XStack gap="$2">
+                  {(["hosted", "sealed"] as const).map((t) => {
+                    const active = tier === t;
+                    return (
+                      <Button
+                        key={t}
+                        flex={1}
+                        borderRadius={6}
+                        backgroundColor={active ? palette.ink : palette.surface}
+                        borderWidth={1}
+                        borderColor={active ? palette.ink : palette.border}
+                        color={active ? "#FFFFFF" : palette.ink}
+                        onPress={() => tierField.onChange(t)}
+                      >
+                        {t === "hosted" ? "Connected" : "Sealed"}
+                      </Button>
+                    );
+                  })}
+                </XStack>
+              </Field>
+              <Text fontSize={13} color={palette.muted} lineHeight={19}>
+                {tier === "sealed"
+                  ? "Locked end-to-end — only users' devices can read what's inside. Agents and calendar sync can't help here."
+                  : "The relay can read this circle — that's what lets agents and calendar sync work."}
+              </Text>
+            </>
+          );
+        }}
+      </FormField>
       <Button
         backgroundColor={palette.ink}
         color="#FFFFFF"
         borderRadius={6}
-        disabled={busy || name.trim() === "" || !connected}
-        opacity={busy || name.trim() === "" || !connected ? 0.6 : 1}
+        disabled={busy || !connected}
+        opacity={busy || !connected ? 0.6 : 1}
         onPress={() => void submit()}
       >
         {connected ? "Create circle" : "Connecting…"}

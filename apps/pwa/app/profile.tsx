@@ -9,13 +9,13 @@ import {
   $profiles,
   addContact,
   displayName,
-  publishProfile,
   removeContact,
   storedUnlockMode,
 } from "@klk/core";
 import { npubDecode, npubEncode } from "@klk/proto";
-import { loadAiSettings, probeModels, saveAiSettings } from "@klk/ai";
-import { Field, ShareActions, lookupCity, palette } from "@klk/ui";
+import { loadAiSettings } from "@klk/ai";
+import { AiSettingsForm, ProfileIdentityForm } from "../src/profile-forms.tsx";
+import { Field, ShareActions, palette } from "@klk/ui";
 import { createAndConnect, signOut } from "../src/boot.ts";
 import { reportBug } from "../src/analytics";
 import { APP_ORIGIN, RELAY_URL } from "../src/config.ts";
@@ -28,19 +28,8 @@ export default function Profile() {
   const contacts = useStore($contacts);
   const router = useRouter();
   const mine = identity === null ? undefined : profiles[identity.pubkey];
-  const [name, setName] = useState<string | undefined>(undefined);
-  const [username, setUsername] = useState<string | undefined>(undefined);
-  const [city, setCity] = useState<string | undefined>(undefined);
   const [addInput, setAddInput] = useState("");
   const [bug, setBug] = useState("");
-  const [busy, setBusy] = useState(false);
-  // AI helper settings — device-scoped (localStorage klk.ai), custom
-  // endpoint is the only path on sealed circles (spec §3.2/§4)
-  const [aiMode, setAiMode] = useState<"managed" | "custom">(() => loadAiSettings().mode);
-  const [aiBaseUrl, setAiBaseUrl] = useState(() => loadAiSettings().baseUrl);
-  const [aiKey, setAiKey] = useState(() => loadAiSettings().apiKey);
-  const [aiModel, setAiModel] = useState(() => loadAiSettings().model);
-  const [aiStatus, setAiStatus] = useState<string>();
   // PWA notifications probe: OS-level push needs a push service we don't
   // run yet — this captures the permission state honestly.
   const [perm, setPerm] = useState<NotificationPermission | "unsupported">(() =>
@@ -83,37 +72,6 @@ export default function Profile() {
   const npub = npubEncode(identity.pubkey);
   const profileUrl = `${APP_ORIGIN}/u/${npub}`;
 
-  const save = () => {
-    setBusy(true);
-    void publishProfile({
-      ...(name !== undefined && name.trim() !== "" ? { name: name.trim() } : {}),
-      ...(username !== undefined && username.trim() !== "" ? { username: username.trim() } : {}),
-      ...(city !== undefined ? { city: city.trim() } : {}),
-    })
-      .then(() => {
-        setName(undefined);
-        setUsername(undefined);
-        setCity(undefined);
-        notify("Profile saved");
-      })
-      .catch((e: unknown) => notify(e instanceof Error ? e.message : String(e)))
-      .finally(() => setBusy(false));
-  };
-
-  const locate = () => {
-    if (!("geolocation" in navigator)) return;
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        void lookupCity(pos.coords.latitude, pos.coords.longitude).then((c) => {
-          if (c !== null) setCity(c);
-          else notify("Couldn't resolve your city — type it instead");
-        });
-      },
-      () => notify("Location unavailable — type your city instead"),
-      { timeout: 8000 },
-    );
-  };
-
   const addByInput = () => {
     // accepts an npub, a bare pubkey, or a /u/ profile link
     const raw = addInput.trim();
@@ -138,60 +96,7 @@ export default function Profile() {
           Profile
         </Text>
 
-        <YStack gap="$3">
-          <Field label="Name">
-            <Input
-              value={name ?? mine?.name ?? ""}
-              onChangeText={setName}
-              placeholder="How friends know you"
-              borderColor={palette.border}
-              backgroundColor={palette.surface}
-            />
-          </Field>
-          <Field label="Username">
-            <Input
-              value={username ?? mine?.username ?? displayName(identity.pubkey)}
-              onChangeText={setUsername}
-              autoCapitalize="none"
-              borderColor={palette.border}
-              backgroundColor={palette.surface}
-            />
-          </Field>
-          <Field label="City">
-            <XStack gap="$2">
-              <Input
-                flex={1}
-                value={city ?? mine?.city ?? ""}
-                onChangeText={setCity}
-                placeholder="Barcelona"
-                borderColor={palette.border}
-                backgroundColor={palette.surface}
-              />
-              <Button
-                size="$3"
-                borderRadius={6}
-                borderWidth={1}
-                borderColor={palette.border}
-                backgroundColor={palette.surface}
-                color={palette.ink}
-                onPress={locate}
-              >
-                Locate
-              </Button>
-            </XStack>
-          </Field>
-          {name !== undefined || username !== undefined || city !== undefined ? (
-            <Button
-              backgroundColor={palette.ink}
-              color="#FFFFFF"
-              borderRadius={6}
-              disabled={busy}
-              onPress={save}
-            >
-              Save profile
-            </Button>
-          ) : null}
-        </YStack>
+        <ProfileIdentityForm key={mine?.updatedAt ?? "blank"} mine={mine} />
 
         <YStack gap="$2">
           <Text fontSize={13} color={palette.muted}>
@@ -328,131 +233,7 @@ export default function Profile() {
           <Text fontSize={13} color={palette.muted}>
             AI helper
           </Text>
-          <Text fontSize={12} color={palette.muted} lineHeight={17}>
-            {aiMode === "managed"
-              ? "Automatic — drafts and recaps just work on connected circles, nothing to set up."
-              : "Your own endpoint — required on sealed circles, where nothing may leave your device."}
-          </Text>
-          <XStack gap="$2">
-            <Button
-              size="$3"
-              borderRadius={6}
-              borderWidth={1}
-              borderColor={aiMode === "managed" ? palette.ink : palette.border}
-              backgroundColor={aiMode === "managed" ? palette.ink : palette.surface}
-              color={aiMode === "managed" ? "#FFFFFF" : palette.ink}
-              onPress={() => setAiMode("managed")}
-            >
-              Automatic
-            </Button>
-            <Button
-              size="$3"
-              borderRadius={6}
-              borderWidth={1}
-              borderColor={aiMode === "custom" ? palette.ink : palette.border}
-              backgroundColor={aiMode === "custom" ? palette.ink : palette.surface}
-              color={aiMode === "custom" ? "#FFFFFF" : palette.ink}
-              onPress={() => setAiMode("custom")}
-            >
-              My own endpoint
-            </Button>
-          </XStack>
-          {aiMode === "custom" ? (
-            <YStack gap="$2">
-              <Input
-                value={aiBaseUrl}
-                onChangeText={setAiBaseUrl}
-                placeholder="Endpoint URL — e.g. http://localhost:1234/v1"
-                autoCapitalize="none"
-                borderColor={palette.border}
-                backgroundColor={palette.surface}
-              />
-              <Input
-                value={aiKey}
-                onChangeText={setAiKey}
-                placeholder="API key (if your endpoint needs one)"
-                autoCapitalize="none"
-                secureTextEntry
-                borderColor={palette.border}
-                backgroundColor={palette.surface}
-              />
-              <Input
-                value={aiModel}
-                onChangeText={setAiModel}
-                placeholder="Model — e.g. llama-3.3-70b"
-                autoCapitalize="none"
-                borderColor={palette.border}
-                backgroundColor={palette.surface}
-              />
-              {aiStatus !== undefined ? (
-                <Text fontSize={12} color={palette.muted}>
-                  {aiStatus}
-                </Text>
-              ) : null}
-              <XStack gap="$2">
-                <Button
-                  size="$3"
-                  borderRadius={6}
-                  borderWidth={1}
-                  borderColor={palette.border}
-                  backgroundColor={palette.surface}
-                  color={palette.ink}
-                  disabled={aiBaseUrl.trim() === ""}
-                  onPress={() => {
-                    setAiStatus("Checking…");
-                    probeModels(aiBaseUrl.trim(), aiKey.trim())
-                      .then((models) =>
-                        setAiStatus(
-                          models.length === 0
-                            ? "Endpoint answers, but lists no models"
-                            : `Connected — ${models.length} models (${models.slice(0, 3).join(", ")}${models.length > 3 ? ", …" : ""})`,
-                        ),
-                      )
-                      .catch((e: unknown) =>
-                        setAiStatus(
-                          `Couldn't reach it — ${e instanceof Error ? e.message : String(e)}. Some providers block browser calls; a local endpoint or OpenRouter works.`,
-                        ),
-                      );
-                  }}
-                >
-                  Test connection
-                </Button>
-                <Button
-                  size="$3"
-                  borderRadius={6}
-                  backgroundColor={palette.ink}
-                  color="#FFFFFF"
-                  disabled={aiBaseUrl.trim() === "" || aiModel.trim() === ""}
-                  onPress={() => {
-                    saveAiSettings({
-                      mode: aiMode,
-                      baseUrl: aiBaseUrl.trim(),
-                      apiKey: aiKey.trim(),
-                      model: aiModel.trim(),
-                    });
-                    notify("AI settings saved");
-                  }}
-                >
-                  Save
-                </Button>
-              </XStack>
-            </YStack>
-          ) : (
-            <Button
-              size="$3"
-              borderRadius={6}
-              borderWidth={1}
-              borderColor={palette.border}
-              backgroundColor={palette.surface}
-              color={palette.ink}
-              onPress={() => {
-                saveAiSettings({ mode: "managed", baseUrl: "", apiKey: "", model: "" });
-                notify("AI helper set to automatic");
-              }}
-            >
-              Use automatic
-            </Button>
-          )}
+          <AiSettingsForm initial={loadAiSettings()} />
         </YStack>
 
         <YStack gap="$2">
