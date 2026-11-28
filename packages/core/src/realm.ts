@@ -175,6 +175,7 @@ export function createRealm(): Realm {
   const $connected = atom(false);
 
   let relay: KlkRelay | null = null;
+  let activeRelayUrl: string | null = null;
   const unsubscribers: (() => void)[] = [];
   const watched = new Set<string>();
   // sealed-circle keys: in-memory map backed by sync KV storage so a
@@ -211,6 +212,7 @@ export function createRealm(): Realm {
    * without signup — $identity stays null and writes gate on it.
    */
   async function connect(identity: Keypair | null, opts: ClientOptions): Promise<void> {
+    activeRelayUrl = opts.relayUrl;
     const guest = identity === null;
     const kp = identity ?? generateKeypair();
     $identity.set(guest ? null : kp);
@@ -308,7 +310,12 @@ export function createRealm(): Realm {
 
   function inviteLinkFor(circle: Circle, baseUrl: string): string {
     const key = getCircleKey(circle.coord);
-    return `${baseUrl}/join${encodeInvite({ coord: circle.coord, invite: circle.inviteSecret, ...(key !== undefined ? { key } : {}) })}`;
+    return `${baseUrl}/join${encodeInvite({
+      coord: circle.coord,
+      invite: circle.inviteSecret,
+      ...(key !== undefined ? { key } : {}),
+      ...(activeRelayUrl !== null ? { relay: activeRelayUrl } : {}),
+    })}`;
   }
 
   async function joinCircle(fragment: string): Promise<Circle> {

@@ -7,6 +7,7 @@ import { Button, Spinner, Text, XStack, YStack } from "tamagui";
 import { $connected, $identity, joinCircle } from "@klk/core";
 import { palette, useMountEffect } from "@klk/ui";
 import { createAndConnect, createAndConnectDevice } from "../src/boot.ts";
+import { RELAY_URL, setRelayOverride } from "../src/config.ts";
 import { notify } from "../src/notify";
 
 export default function Join() {
@@ -22,6 +23,29 @@ export default function Join() {
     if (frag === "") {
       setErr("This invite link is missing its payload.");
       return;
+    }
+    // multi-relay fabric: the invite says where the circle lives. Adopt it
+    // before anything connects — one reload, guarded against loops.
+    try {
+      const payload = JSON.parse(
+        new TextDecoder().decode(
+          Uint8Array.from(atob(frag.replaceAll("-", "+").replaceAll("_", "/")), (c) =>
+            c.charCodeAt(0),
+          ),
+        ),
+      ) as { r?: string };
+      if (
+        typeof payload.r === "string" &&
+        payload.r !== RELAY_URL &&
+        sessionStorage.getItem("klk.relay.adopted") !== payload.r
+      ) {
+        sessionStorage.setItem("klk.relay.adopted", payload.r);
+        setRelayOverride(payload.r);
+        location.reload();
+        return;
+      }
+    } catch {
+      // malformed payload — the join itself reports the failure honestly
     }
     // guests hold at the CTA until identity exists — join fires the
     // moment one is created (or was already stored).

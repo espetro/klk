@@ -1,6 +1,27 @@
-// Relay URL: same-origin WS when the relay serves this build (prod/compose);
-// override for local dev where `one dev` and klk-relay run on separate ports.
+// Relay URL resolution order: device override (set from an invite link or
+// the profile — the multi-relay fabric's user-visible seam), build-time env,
+// same-origin when the relay serves this build.
+const RELAY_OVERRIDE_KEY = "klk.relay";
+
+export function relayOverride(): string | null {
+  try {
+    return typeof localStorage !== "undefined" ? localStorage.getItem(RELAY_OVERRIDE_KEY) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function setRelayOverride(url: string | null): void {
+  try {
+    if (url === null) localStorage.removeItem(RELAY_OVERRIDE_KEY);
+    else localStorage.setItem(RELAY_OVERRIDE_KEY, url);
+  } catch {
+    // storage unavailable — override simply doesn't persist
+  }
+}
+
 export const RELAY_URL =
+  relayOverride() ??
   (import.meta.env.VITE_RELAY_URL as string | undefined) ??
   (typeof location !== "undefined"
     ? `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}`
