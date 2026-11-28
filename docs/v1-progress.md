@@ -65,6 +65,10 @@ The handoff mechanism across hourly passes. Rules for the pass session:
 
 ## Log
 
+- 2026-11-28 — pass 7: sync badge — shell strip shows offline/pending-sync
+  state ($outboxCount reactive store); renamed the hosted-tier pill from
+  "Connected" to "Hosted" (read as a connectivity lie when offline).
+
 - 2026-11-28 — pass 6: no-auth join — invite recipients bypass the cohort
   gate (the inviter IS the admission), "Join instantly" creates a
   device-mode identity with zero passkey ceremony, passkey becomes the
