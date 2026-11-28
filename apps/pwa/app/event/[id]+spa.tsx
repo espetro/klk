@@ -28,7 +28,7 @@ import {
 import type { EventFormValues } from "@klk/ui";
 import { assistState } from "../../src/assist.ts";
 import { useUrlFlag } from "../../src/url-state.ts";
-import { $bootState, createAndConnect } from "../../src/boot.ts";
+import { $bootState, createAndConnectDevice } from "../../src/boot.ts";
 import { APP_ORIGIN } from "../../src/config.ts";
 import { notify } from "../../src/notify";
 
@@ -129,11 +129,11 @@ export default function EventDetail() {
             borderRadius={6}
             backgroundColor={palette.ink}
             color="#FFFFFF"
-            onPress={() => void createAndConnect()}
+            onPress={() => void createAndConnectDevice()}
           >
-            Create identity to RSVP
+            Tap to RSVP — no account needed
           </Button>
-        ) : connected ? (
+        ) : me !== null ? (
           <RsvpButtons
             {...(mine !== undefined ? { current: mine.status } : {})}
             onSelect={(s) => {

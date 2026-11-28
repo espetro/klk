@@ -153,6 +153,28 @@ export async function persistIdentity(kp: Keypair): Promise<UnlockMode> {
   return mode;
 }
 
+/**
+ * Persist in device mode only — no passkey ceremony. This is the no-auth
+ * path: joining an event must not require an account, so the invite flow
+ * uses this and the passkey becomes an optional upgrade, not a gate.
+ */
+export async function persistDeviceIdentity(kp: Keypair): Promise<void> {
+  const existing = storage.getItem(LS_WRAPKEY);
+  const wrapKey =
+    existing !== null
+      ? unb64(existing)
+      : (() => {
+          const k = newDeviceWrapKey();
+          storage.setItem(LS_WRAPKEY, b64(k));
+          return k;
+        })();
+  const stored = await wrapSecret(kp.secretKey, wrapKey);
+  stored.mode = "device";
+  stored.pubkey = kp.pubkey;
+  storage.setItem(LS_WRAPPED, JSON.stringify(stored));
+  storage.setItem(LS_UNLOCK_MODE, "device");
+}
+
 export class PasskeyRequired extends Error {
   constructor() {
     super("identity is passkey-gated");

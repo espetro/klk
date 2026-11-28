@@ -6,6 +6,7 @@ import {
   connect,
   disconnect,
   discoverCircles,
+  persistDeviceIdentity,
   persistIdentity,
   publishProfile,
   restoreIdentity,
@@ -100,6 +101,27 @@ export const createAndConnect = async (): Promise<void> => {
     await connect(kp, { relayUrl: RELAY_URL });
     $identity.set(kp);
     void publishProfile({}).catch(() => {}); // seed the autogen username
+    setState("ready");
+  } catch (e) {
+    setState("error", e instanceof Error ? e.message : String(e));
+  }
+};
+
+/**
+ * No-auth identity: device-mode persistence, no passkey sheet. The invite
+ * flow uses this so joining an event never requires an account — the
+ * passkey stays an upgrade the user can opt into from the profile.
+ */
+export const createAndConnectDevice = async (): Promise<void> => {
+  setState("connecting");
+  try {
+    await disconnect();
+    const kp = generateKeypair();
+    await persistDeviceIdentity(kp);
+    $unlockMode.set("device");
+    await connect(kp, { relayUrl: RELAY_URL });
+    $identity.set(kp);
+    void publishProfile({}).catch(() => {});
     setState("ready");
   } catch (e) {
     setState("error", e instanceof Error ? e.message : String(e));
