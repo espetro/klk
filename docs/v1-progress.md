@@ -65,6 +65,10 @@ The handoff mechanism across hourly passes. Rules for the pass session:
 
 ## Log
 
+- 2026-11-28 — pass 2: circle-create + profile identity + AI settings
+  forms migrated (extracted to src/profile-forms.tsx); diff-only publish
+  semantics preserved; golden E2E green.
+
 - 2026-11-28 — pass 1 (this session): EventForm on formisch+valibot,
   per-field errors, cross-field ends>starts check, golden E2E green.
 
