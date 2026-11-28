@@ -65,6 +65,12 @@ The handoff mechanism across hourly passes. Rules for the pass session:
 
 ## Log
 
+- 2026-11-28 — pass 4: local-first cache slice 1 — domain stores hydrate
+  from device-local kv snapshot (debounced write-through), relay-connect
+  failure no longer kills boot (background retry 5/15/45s + discovery),
+  offline proof E2E: circle created online, relay killed, cached circles
+  render. URL-state + all four research docs merged in #30.
+
 - 2026-11-28 — pass 2: circle-create + profile identity + AI settings
   forms migrated (extracted to src/profile-forms.tsx); diff-only publish
   semantics preserved; golden E2E green.
