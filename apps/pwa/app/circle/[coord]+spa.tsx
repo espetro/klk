@@ -137,7 +137,7 @@ export default function CircleDetail() {
           </XStack>
         </YStack>
         <Badge
-          label={circle.tier === "sealed" ? "Sealed" : "Connected"}
+          label={circle.tier === "sealed" ? "Sealed" : "Hosted"}
           tone={circle.tier === "sealed" ? "blue" : "green"}
         />
       </XStack>

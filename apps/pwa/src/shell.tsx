@@ -1,9 +1,11 @@
 // App chrome: mobile-first single column + bottom tab bar (spec §3.2).
 import type { ReactNode } from "react";
+import { useStore } from "@nanostores/react";
 import { Link } from "one";
 import { Platform } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Text, XStack, YStack } from "tamagui";
+import { $connected, $outboxCount } from "@klk/core";
 import { palette, useMountEffect } from "@klk/ui";
 import { boot } from "./boot.ts";
 
@@ -19,6 +21,33 @@ const Tab = ({ href, label }: { href: string; label: string }) => (
   </YStack>
 );
 
+/** Offline / pending-sync strip — sits above the content so the
+ * local-first behavior is visible instead of silent. */
+const SyncBadge = () => {
+  const connected = useStore($connected);
+  const pending = useStore($outboxCount);
+  if (connected && pending === 0) return null;
+  return (
+    <XStack
+      backgroundColor={palette.surface}
+      borderBottomWidth={1}
+      borderBottomColor={palette.border}
+      paddingVertical="$1.5"
+      paddingHorizontal="$4"
+      justifyContent="center"
+      gap="$2"
+    >
+      <Text fontSize={12} color={palette.muted}>
+        {connected
+          ? `Syncing ${pending} offline ${pending === 1 ? "write" : "writes"}…`
+          : pending > 0
+            ? `Offline — ${pending} ${pending === 1 ? "write" : "writes"} will sync when the relay is back`
+            : "Offline — reading from this device's cache"}
+      </Text>
+    </XStack>
+  );
+};
+
 export const AppShell = ({ children }: { children: ReactNode }) => {
   const insets = useSafeAreaInsets();
   // boot() is idempotent and must run on every document realm — fresh
@@ -33,6 +62,7 @@ export const AppShell = ({ children }: { children: ReactNode }) => {
       paddingTop={insets.top}
       {...(Platform.OS === "web" ? { height: "100vh", overflow: "hidden" } : {})}
     >
+      <SyncBadge />
       <YStack
         flex={1}
         width="100%"
