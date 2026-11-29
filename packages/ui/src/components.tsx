@@ -5,6 +5,7 @@ import { useState } from "react";
 import type { ReactNode } from "react";
 import { Field as FormField, handleSubmit, useForm } from "@formisch/react";
 import * as v from "valibot";
+import { Platform } from "react-native";
 import { Button, Card, Image, Input, Text, TextArea, XStack, YStack } from "tamagui";
 import type { CalendarEvent, Circle, RSVP } from "@klk/core";
 import { DateTimeField } from "./datetime-field";
@@ -148,6 +149,7 @@ export interface EventFormValues {
   geo?: readonly [number, number];
   summary?: string;
   image?: string;
+  color?: string;
   suggestable?: boolean;
 }
 
@@ -169,6 +171,17 @@ const emptyToUndef = (str: string) => {
   return t === "" ? undefined : t;
 };
 
+/** Curated event accents — the per-event visual identity hook. Muted,
+ * editorial hues that stay legible as small accents (not backgrounds). */
+export const EVENT_ACCENTS = [
+  "#8C4A2F", // terracotta
+  "#346538", // forest
+  "#2F5D8C", // steel blue
+  "#7A4A8C", // plum
+  "#8C7A2F", // ochre
+  "#4A8C7A", // teal
+] as const;
+
 export const eventFormSchema = v.pipe(
   v.object({
     title: v.pipe(v.string(), v.trim(), v.minLength(1, "Give the event a title")),
@@ -189,6 +202,7 @@ export const eventFormSchema = v.pipe(
       v.check((str) => str === "" || isUrlish(str), "That doesn't look like a URL"),
       v.transform((str) => (str === "" ? undefined : str)),
     ),
+    color: v.pipe(v.string(), v.transform(emptyToUndef)),
     suggestable: v.boolean(),
   }),
   v.forward(
@@ -228,6 +242,7 @@ export const EventForm = ({
       location: initial?.location ?? "",
       summary: initial?.summary ?? "",
       image: initial?.image ?? "",
+      color: initial?.color ?? "",
       suggestable: initial?.suggestable ?? false,
       ...(initial?.geo !== undefined
         ? { geo: [initial.geo[0], initial.geo[1]] as [number, number] }
@@ -397,6 +412,35 @@ export const EventForm = ({
           )}
         </FormField>
       ) : null}
+      <FormField of={form} path={["color"]}>
+        {(field) => {
+          const current = (field.input as string | undefined) ?? "";
+          return (
+            <YStack gap="$1.5">
+              <Text fontSize={13} color={palette.muted}>
+                Accent — the event's color across the app
+              </Text>
+              <XStack gap="$2" flexWrap="wrap">
+                {EVENT_ACCENTS.map((c) => (
+                  <YStack
+                    key={c}
+                    accessibilityLabel={`accent ${c}`}
+                    role="button"
+                    width={30}
+                    height={30}
+                    borderRadius={15}
+                    backgroundColor={c as never}
+                    borderWidth={current === c ? 3 : 0}
+                    borderColor={palette.ink}
+                    onPress={() => field.onChange(current === c ? "" : c)}
+                    {...((Platform.OS === "web" ? { cursor: "pointer" } : {}) as object)}
+                  />
+                ))}
+              </XStack>
+            </YStack>
+          );
+        }}
+      </FormField>
       <Button
         backgroundColor={palette.ink}
         color="#FFFFFF"
@@ -477,7 +521,7 @@ export const RsvpButtons = ({
       {options.map((o) => {
         const active = current === o.status;
         return (
-          <Button
+      <Button
             key={o.status}
             flex={1}
             borderRadius={6}

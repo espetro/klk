@@ -56,6 +56,7 @@ export interface NewEventInput {
   location?: string;
   geo?: readonly [number, number];
   summary?: string;
+  color?: string;
   image?: string;
   suggestable?: boolean;
 }
@@ -486,6 +487,8 @@ export function createRealm(): Realm {
     if (geo !== undefined) out.geo = geo;
     const img = tag("image");
     if (img !== undefined) out.image = img;
+    const col = tag("color");
+    if (col !== undefined) out.color = col;
     if (tag("suggestable") === "1") out.suggestable = true;
     return out;
   }
@@ -547,6 +550,7 @@ export function createRealm(): Realm {
         ...(input.location !== undefined ? { location: input.location } : {}),
         ...(input.geo !== undefined ? { geo: input.geo } : {}),
         ...(input.image !== undefined ? { image: input.image } : {}),
+        ...(input.color !== undefined ? { color: input.color } : {}),
         ...(input.suggestable === true ? { suggestable: true } : {}),
         ...(sealed !== undefined
           ? { sealed }

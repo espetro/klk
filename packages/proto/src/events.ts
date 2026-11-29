@@ -70,7 +70,8 @@ export interface CalendarEventParams {
   geo?: readonly [number, number];
   summary?: string;
   sealed?: string; // sealed content blob for sealed circles
-  image?: string; // NIP-52 image URL — pin/card thumbnail
+  image?: string;
+  color?: string; // accent hue — per-event visual identity // NIP-52 image URL — pin/card thumbnail
   suggestable?: boolean; // members may post 31926 suggestions
 }
 
@@ -85,6 +86,7 @@ export function buildCalendarEvent(p: CalendarEventParams): EventTemplate {
   if (p.location !== undefined) tags.push(["location", p.location]);
   if (p.geo !== undefined) tags.push(["g", `${p.geo[0]},${p.geo[1]}`]);
   if (p.image !== undefined) tags.push(["image", p.image]);
+  if (p.color !== undefined) tags.push(["color", p.color]);
   if (p.suggestable === true) tags.push(["suggestable", "1"]);
   const content = p.sealed ?? p.summary ?? "";
   return { kind: KIND_CALENDAR_EVENT, created_at: now(), content, tags };

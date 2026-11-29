@@ -103,7 +103,7 @@ export default function EventDetail() {
         ) : null}
       </YStack>
       <YStack gap="$1.5">
-        <Text fontSize={15} color={palette.ink}>
+        <Text fontSize={15} color={(event.color ?? palette.ink) as never} fontWeight={event.color !== undefined ? "600" : undefined}>
           {fmt(event.starts)}
           {event.ends !== undefined ? ` — ${fmt(event.ends)}` : ""}
         </Text>
@@ -122,7 +122,7 @@ export default function EventDetail() {
           </Text>
         </XStack>
       </YStack>
-      <YStack gap="$2" padding="$3" borderWidth={1} borderColor={palette.border} borderRadius={10} backgroundColor={palette.surface}>
+      <YStack gap="$2" padding="$3" borderWidth={1} borderColor={(event.color ?? palette.border) as never} borderRadius={10} backgroundColor={palette.surface}>
         <Text fontSize={13} color={palette.muted}>
           Your RSVP
         </Text>
