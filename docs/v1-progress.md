@@ -100,6 +100,13 @@ The handoff mechanism across hourly passes. Rules for the pass session:
 
 ## Log
 
+- 2026-11-29 — pass 17: conversational companion input. The companion bar on
+  discovery home takes natural language, drafts a structured event via
+  the managed assistant, and hands off to the form through URL deep-link
+  prefill (/event/new?coord&title&starts — the draft is carried in the
+  URL itself, so agents can drive it too). Plus: contact names now
+  resolve in the address book. Regression green.
+
 - 2026-11-29 — pass 16: proactive For-you strip on discovery home (agent-
   companion research: UX container first, LLM later). Unanswered events
   this week in your circles + nearest public events, as horizontal cards.

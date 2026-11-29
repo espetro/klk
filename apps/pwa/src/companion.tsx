@@ -1,0 +1,141 @@
+// The agent companion's conversational input — second surface after the
+// proactive For-you strip (research: hybrid router, proactive first).
+// Type what you're planning in natural language; the assistant drafts a
+// structured event; you confirm and land in the form with everything
+// prefilled — the human stays the author, the agent does the typing.
+import { useState } from "react";
+import { useStore } from "@nanostores/react";
+import { useRouter } from "one";
+import { Button, Input, Spinner, Text, XStack, YStack } from "tamagui";
+import { $circles, $identity } from "@klk/core";
+import { draftEvent } from "@klk/ai";
+import type { EventDraft } from "@klk/ai";
+import { assistState } from "./assist.ts";
+import { palette } from "@klk/ui";
+import { notify } from "./notify";
+
+export const CompanionBar = () => {
+  const circles = useStore($circles);
+  const identity = useStore($identity);
+  const router = useRouter();
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [proposal, setProposal] = useState<{ draft: EventDraft; coord: string } | null>(null);
+
+  // hosted circles are the only ones the managed assistant can serve;
+  // sealed circles are custom-endpoint only, handled inside assistState
+  const hosted = Object.values(circles).filter((c) => c.tier === "hosted");
+  const target = hosted[0];
+  if (identity === null || target === undefined) return null;
+  const assist = assistState(identity, target.coord, target.tier);
+  if (assist.transport === null) return null;
+
+  const ask = () => {
+    if (text.trim() === "" || busy) return;
+    setBusy(true);
+    void draftEvent(assist.transport!, text.trim())
+      .then((draft) => {
+        if (draft === null) {
+          notify("Couldn't make sense of that — try naming a what and a when");
+          return;
+        }
+        setProposal({ draft, coord: target.coord });
+      })
+      .catch(() => notify("Assistant unavailable right now"))
+      .finally(() => setBusy(false));
+  };
+
+  const confirm = () => {
+    if (proposal === null) return;
+    const q = new URLSearchParams({ coord: proposal.coord });
+    if (proposal.draft.title !== undefined) q.set("title", proposal.draft.title);
+    if (proposal.draft.starts !== undefined) q.set("starts", String(proposal.draft.starts));
+    if (proposal.draft.location !== undefined) q.set("location", proposal.draft.location);
+    if (proposal.draft.summary !== undefined) q.set("summary", proposal.draft.summary);
+    router.push(`/event/new?${q.toString()}` as never);
+    setProposal(null);
+    setText("");
+  };
+
+  return (
+    <YStack
+      gap="$2"
+      padding="$3"
+      borderRadius={10}
+      borderWidth={1}
+      borderColor={palette.border}
+      backgroundColor={palette.canvas}
+    >
+      <Text fontSize={12} color={palette.muted} textTransform="uppercase" letterSpacing={0.6}>
+        Tell your companion
+      </Text>
+      {proposal === null ? (
+        <XStack gap="$2" alignItems="center">
+          <Input
+            flex={1}
+            value={text}
+            onChangeText={setText}
+            placeholder="Dinner with the crew Friday at 8, downtown…"
+            borderColor={palette.border}
+            backgroundColor={palette.surface}
+            accessibilityLabel="companion input"
+            onSubmitEditing={ask}
+          />
+          <Button
+            size="$3"
+            borderRadius={6}
+            backgroundColor={palette.ink}
+            color="#FFFFFF"
+            disabled={busy}
+            accessibilityLabel="ask companion"
+            onPress={ask}
+          >
+            {busy ? <Spinner size="small" color="#FFFFFF" /> : "Draft"}
+          </Button>
+        </XStack>
+      ) : (
+        <YStack gap="$2">
+          <Text fontSize={14} fontWeight="600" color={palette.ink}>
+            {proposal.draft.title ?? "Untitled draft"}
+          </Text>
+          <Text fontSize={13} color={palette.muted}>
+            {proposal.draft.starts !== undefined
+              ? new Date(proposal.draft.starts * 1000).toLocaleString(undefined, {
+                  weekday: "short",
+                  month: "short",
+                  day: "numeric",
+                  hour: "numeric",
+                  minute: "2-digit",
+                })
+              : "no time parsed"}
+            {proposal.draft.location !== undefined ? ` · ${proposal.draft.location}` : ""} · in{" "}
+            {circles[proposal.coord]?.name ?? "circle"}
+          </Text>
+          <XStack gap="$2">
+            <Button
+              flex={1}
+              size="$3"
+              borderRadius={6}
+              backgroundColor={palette.ink}
+              color="#FFFFFF"
+              accessibilityLabel="confirm companion draft"
+              onPress={confirm}
+            >
+              Review & post
+            </Button>
+            <Button
+              size="$3"
+              borderRadius={6}
+              borderWidth={1}
+              borderColor={palette.border}
+              color={palette.ink}
+              onPress={() => setProposal(null)}
+            >
+              Discard
+            </Button>
+          </XStack>
+        </YStack>
+      )}
+    </YStack>
+  );
+};
