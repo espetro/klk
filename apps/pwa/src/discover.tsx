@@ -259,7 +259,7 @@ export const Discover = () => {
                 <EventCard
                   key={`${e.coord}:${e.id}`}
                   event={e}
-                  accent={circleColor(e.coord)}
+                  accent={e.color ?? circleColor(e.coord)}
                   circleName={circles[e.coord]?.name || circles[e.coord]?.slug}
                   myStatus={myRsvp(e)}
                   going={rsvps[`${e.coord}:${e.id}`]?.filter((r) => r.status === "yes").length ?? 0}

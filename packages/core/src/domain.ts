@@ -23,6 +23,7 @@ export interface CalendarEvent {
   summary?: string;
   eventId: string; // latest revision hash — republished events keep `id`, change this
   image?: string; // NIP-52 image URL
+  color?: string; // accent hue picked at creation
   suggestable?: boolean; // members may propose changes (kind 31926)
   delegatedBy?: string; // delegator pubkey when authored by an agent under a scope
 }

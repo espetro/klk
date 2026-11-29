@@ -217,7 +217,7 @@ export default function CircleDetail() {
             <EventCard
               key={e.id}
               event={e}
-              accent={circleColor(e.coord)}
+              accent={e.color ?? circleColor(e.coord)}
               myStatus={
                 me === null
                   ? undefined

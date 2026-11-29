@@ -83,7 +83,9 @@ The handoff mechanism across hourly passes. Rules for the pass session:
 - [x] P0 event page hierarchy — RSVP card prominent above the fold,
   image-first cover, attendee facepile (sticky positioning deferred:
   fragile cross-platform, prominent placement achieves the CTA goal)
-- [ ] P0 per-event visual identity (accent color from palette/cover)
+- [x] P0 per-event visual identity — curated 6-accent picker in
+  EventForm, color tag on the event, accents the detail page
+  (date + RSVP card) and wins over circle color on cards
 - [ ] Anonymous radius-bound discovery surface + per-event anonymous-attendance flag
 - [x] Agent Companion adversarial research →
       `docs/research/agent-companion-integration.md` (hybrid router:
@@ -95,6 +97,9 @@ The handoff mechanism across hourly passes. Rules for the pass session:
       app template, zip-upload custom pages) — post-v1, spec only
 
 ## Log
+
+- 2026-11-29 — pass 11: event page hierarchy (RSVP card above the fold,
+  facepile, cover-first) + per-event accent identity end to end.
 
 - 2026-11-29 — pass 10: luma/apple-invites design research + spec
   addendum (accounts model, agentic surface, MCP/API tiers).
