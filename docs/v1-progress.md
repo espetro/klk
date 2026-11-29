@@ -100,6 +100,12 @@ The handoff mechanism across hourly passes. Rules for the pass session:
 
 ## Log
 
+- 2026-11-29 — pass 18: business accounts spec draft
+  (docs/spec/2026-11-29-business-accounts.md): tiers, analytics surface
+  (aggregates only, moat intact), behavioral own-node attestation via
+  well-known doc + probe, BYO-app template path, zip-upload custom pages
+  with build-sandbox open question, billing/roles deferred with reasons.
+
 - 2026-11-29 — pass 17: conversational companion input. The companion bar on
   discovery home takes natural language, drafts a structured event via
   the managed assistant, and hands off to the form through URL deep-link
