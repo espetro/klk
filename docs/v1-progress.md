@@ -100,6 +100,11 @@ The handoff mechanism across hourly passes. Rules for the pass session:
 
 ## Log
 
+- 2026-11-29 — pass 16: proactive For-you strip on discovery home (agent-
+  companion research: UX container first, LLM later). Unanswered events
+  this week in your circles + nearest public events, as horizontal cards.
+  Regression green.
+
 - 2026-11-29 — pass 15: radius-bound discovery. Public events filter to a
   radius around the device (?radius=25/50/200, URL-driven per the
   agent-drivability rule) and sort nearest-first when geo is known.

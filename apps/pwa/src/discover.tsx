@@ -84,6 +84,33 @@ export const Discover = () => {
       `/event/${encodeURIComponent(e.id)}?coord=${encodeURIComponent(e.coord)}` as never,
     );
 
+  // proactive surface (agent-companion research: the UX container comes
+  // first, the LLM later) — what needs your attention: your circles'
+  // events this week you haven't answered, plus nearby public events
+  const nowSec = Math.floor(Date.now() / 1000);
+  const weekOut = nowSec + 7 * 86400;
+  const needsReply = all.filter(
+    (e) =>
+      e.starts > nowSec &&
+      e.starts < weekOut &&
+      myRsvp(e) === undefined &&
+      identity !== null,
+  );
+  const nearbyPublic: { event: CalendarEvent; circleName: string; distKm: number | null }[] =
+    Object.entries(publicEvents)
+      .flatMap(([coord, evs]) =>
+        evs.map((e) => ({
+          event: e,
+          circleName: publicCircles[coord]?.name ?? "",
+          distKm:
+            deviceGeo !== null && e.geo !== undefined ? haversineKm(deviceGeo, e.geo) : null,
+        })),
+      )
+      .filter((x) => x.event.starts > nowSec && x.event.starts < weekOut)
+      .filter((x) => x.distKm === null || x.distKm <= (radiusKm ?? 50))
+      .sort((a, b) => (a.distKm ?? Infinity) - (b.distKm ?? Infinity))
+      .slice(0, 5);
+
   const circleList = Object.values(circles);
   const toggleCircle = (coord: string) => {
     const next = new Set(hidden);
@@ -250,6 +277,76 @@ export const Discover = () => {
                 >
                   Create identity
                 </Button>
+              </YStack>
+            ) : null}
+            {needsReply.length > 0 || nearbyPublic.length > 0 ? (
+              <YStack gap="$2">
+                <Text
+                  fontSize={12}
+                  color={palette.muted}
+                  textTransform="uppercase"
+                  letterSpacing={0.6}
+                >
+                  For you
+                </Text>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                  <XStack gap="$2" paddingBottom="$1">
+                    {needsReply.slice(0, 5).map((e) => (
+                      <YStack
+                        key={`reply-${e.coord}:${e.id}`}
+                        width={180}
+                        padding="$3"
+                        gap="$1"
+                        borderRadius={10}
+                        borderWidth={1}
+                        borderColor={palette.border}
+                        backgroundColor={palette.canvas}
+                        cursor="pointer"
+                        pressStyle={{ opacity: 0.8 }}
+                        onPress={() => openEvent(e)}
+                      >
+                        <Text fontSize={11} color={palette.muted} textTransform="uppercase">
+                          Answer?
+                        </Text>
+                        <Text fontSize={14} fontWeight="600" color={palette.ink} numberOfLines={1}>
+                          {e.title}
+                        </Text>
+                        <Text fontSize={12} color={palette.muted}>
+                          {new Date(e.starts * 1000).toLocaleDateString(undefined, {
+                            weekday: "short",
+                            month: "short",
+                            day: "numeric",
+                          })}
+                        </Text>
+                      </YStack>
+                    ))}
+                    {nearbyPublic.map((x) => (
+                      <YStack
+                        key={`near-${x.event.coord}:${x.event.id}`}
+                        width={180}
+                        padding="$3"
+                        gap="$1"
+                        borderRadius={10}
+                        borderWidth={1}
+                        borderColor={palette.border}
+                        backgroundColor={palette.canvas}
+                        cursor="pointer"
+                        pressStyle={{ opacity: 0.8 }}
+                        onPress={() => openEvent(x.event)}
+                      >
+                        <Text fontSize={11} color={palette.muted} textTransform="uppercase">
+                          {x.distKm !== null ? `${Math.round(x.distKm)} km away` : "Nearby"}
+                        </Text>
+                        <Text fontSize={14} fontWeight="600" color={palette.ink} numberOfLines={1}>
+                          {x.event.title}
+                        </Text>
+                        <Text fontSize={12} color={palette.muted} numberOfLines={1}>
+                          {x.circleName}
+                        </Text>
+                      </YStack>
+                    ))}
+                  </XStack>
+                </ScrollView>
               </YStack>
             ) : null}
             <RangeCalendar
