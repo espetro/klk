@@ -38,8 +38,9 @@ The handoff mechanism across hourly passes. Rules for the pass session:
 - [x] No-auth join flow polish: guest joins event via link, zero friction
 - [ ] Multi-relay config — slice 1 DONE (invite links encode the circle's
   relay, join adopts it into a device override, reload-guarded); still
-  open: simultaneous multi-relay — slice A DONE (pool infrastructure,
-  homeRelay tracking, lazy connect); slice B (read/write routing) next.
+  DONE: simultaneous multi-relay — pool infrastructure, homeRelay
+  tracking, read/write routing to circle home servers, cross-relay e2e
+  (guest on server B joins circle on server A, posts route correctly).
   Profile relay settings row DONE
 - [x] Relay sharding research → `docs/research/relay-sharding.md`
 
@@ -100,6 +101,14 @@ The handoff mechanism across hourly passes. Rules for the pass session:
       app template, zip-upload custom pages) — post-v1, spec only
 
 ## Log
+
+- 2026-11-29 — pass 28: multi-relay slice B — routing live. Member claims,
+  posts, outbox flushes and circle watches all route to the circle home
+  server through the pool (lazy secondary connections). The PWA join
+  adoption flow stays (primary follows your regional server); the pool
+  covers foreign circles. Cross-relay e2e proves the loop: guest whose
+  primary is server B joins a circle on server A — claim, event and
+  watch all land on A. Core e2e 10/10.
 
 - 2026-11-29 — pass 27: multi-relay slice A. Connection-pool infrastructure
   (lazy secondary connections keyed by url, shared in-flight promises,
