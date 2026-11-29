@@ -84,6 +84,7 @@ func New(dbPath, staticDir string, aiCfg AIConfig) (http.Handler, func(), error)
 	})
 	mux.HandleFunc("GET /ics/{owner}/{slug}", icsFeed(store))
 	mux.HandleFunc("POST /api/cohort", cohortHandler(filepath.Dir(dbPath)))
+	mux.HandleFunc("GET /api/discover", discoverHandler(store))
 	mux.HandleFunc("POST /api/ai/chat", aiHandler(store, aiCfg, budget))
 	if staticDir != "" {
 		mux.Handle("/", spaHandler(staticDir))

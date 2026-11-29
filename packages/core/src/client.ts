@@ -10,6 +10,8 @@ const realm = createRealm();
 
 export const $identity = realm.$identity;
 export const $circles = realm.$circles;
+export const $publicCircles = realm.$publicCircles;
+export const $publicEvents = realm.$publicEvents;
 export const $events = realm.$events;
 export const $rsvps = realm.$rsvps;
 export const $suggestions = realm.$suggestions;
@@ -22,6 +24,8 @@ export const createCircle = realm.createCircle;
 export const inviteLinkFor = realm.inviteLinkFor;
 export const joinCircle = realm.joinCircle;
 export const discoverCircles = realm.discoverCircles;
+export const refreshPublicCircles = realm.refreshPublicCircles;
+export const joinPublicCircle = realm.joinPublicCircle;
 export const postEvent = realm.postEvent;
 export const setRsvp = realm.setRsvp;
 export const suggestChange = realm.suggestChange;

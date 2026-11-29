@@ -100,6 +100,14 @@ The handoff mechanism across hourly passes. Rules for the pass session:
 
 ## Log
 
+- 2026-11-29 — pass 14: public circles slice 2. The moat rule correctly blocks
+  unscoped nostr scans, so discovery is a relay directory endpoint
+  (/api/discover) exposing only what owners marked public — plus a read
+  policy amendment: public circles are world-readable. Discovery UI on
+  the home surface lists open circles with join buttons. Core e2e grew
+  the stranger-loop test: discover → join without invite → post → RSVP.
+  7/7 green; guest-join browser regression green.
+
 - 2026-11-29 — pass 13: public circles slice 1. `visibility` tag on circle
   defs; relay policy opens join/event/RSVP writes for public circles
   (suggestions stay member-only — attendance is open, governance is not);

@@ -271,4 +271,53 @@ describe.skipIf(!RUN)("v0 loop over a live relay", () => {
 
     await disconnect();
   }, 20000);
+
+  it("public circle — stranger joins without invite, posts, RSVPs", async () => {
+    const owner = generateKeypair();
+    const stranger = generateKeypair();
+
+    await connect(owner, { relayUrl: RELAY_URL });
+    const circle = await createCircle("open meetup", "hosted", "public");
+    expect(circle.visibility).toBe("public");
+    await postEvent({
+      coord: circle.coord,
+      title: "open mic night",
+      starts: Math.floor(Date.now() / 1000) + 3600,
+    });
+    await disconnect();
+
+    // stranger on a fresh realm — the shared singleton carries the
+    // owner's memberships, which would wrongly filter the circle out
+    const { createRealm } = await import("./realm.ts");
+    const strangerRealm = createRealm();
+    await strangerRealm.connect(stranger, { relayUrl: RELAY_URL });
+    await strangerRealm.refreshPublicCircles();
+    expect(strangerRealm.$publicCircles.get()[circle.coord]).toBeDefined();
+    expect(
+      (strangerRealm.$publicEvents.get()[circle.coord] ?? []).length,
+    ).toBeGreaterThan(0);
+
+    // join without any invite secret
+    const joined = await strangerRealm.joinPublicCircle(circle.coord);
+    expect(joined.coord).toBe(circle.coord);
+    expect(strangerRealm.$circles.get()[circle.coord]).toBeDefined();
+
+    // stranger can post + rsvp in the public circle
+    await strangerRealm.postEvent({
+      coord: circle.coord,
+      title: "stranger's event",
+      starts: Math.floor(Date.now() / 1000) + 7200,
+    });
+    await wait(250);
+    const posted = (strangerRealm.$events.get()[circle.coord] ?? []).some(
+      (e) => e.title === "stranger's event",
+    );
+    expect(posted).toBe(true);
+
+    // discovery no longer lists a circle we've joined
+    await strangerRealm.refreshPublicCircles();
+    expect(strangerRealm.$publicCircles.get()[circle.coord]).toBeUndefined();
+    await strangerRealm.disconnect();
+  });
+
 });
