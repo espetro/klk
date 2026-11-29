@@ -7,7 +7,7 @@ import { useState } from "react";
 import { useStore } from "@nanostores/react";
 import { useRouter } from "one";
 import { Button, Input, Spinner, Text, XStack, YStack } from "tamagui";
-import { $circles, $events, $identity, $rsvps, setRsvp } from "@klk/core";
+import { $circles, $events, $identity, $rsvps, inviteLinkFor, setRsvp } from "@klk/core";
 import { companionTurn } from "@klk/ai";
 import type { EventDraft } from "@klk/ai";
 import { assistState } from "./assist.ts";
@@ -23,6 +23,7 @@ export const CompanionBar = () => {
   const [proposal, setProposal] = useState<{ draft: EventDraft; coord: string } | null>(null);
   const [answer, setAnswer] = useState<string | null>(null);
   const [listening, setListening] = useState(false);
+  const [inviteProposal, setInviteProposal] = useState<{ coord: string; name: string; url: string } | null>(null);
   const [rsvpProposal, setRsvpProposal] = useState<{
     coord: string;
     eventId: string;
@@ -61,7 +62,7 @@ export const CompanionBar = () => {
           };
         }),
     );
-    void companionTurn(assist.transport!, text.trim(), ctx)
+    void companionTurn(assist.transport!, text.trim(), ctx, hosted.map((c) => c.name !== "" ? c.name : c.slug))
       .then((turn) => {
         if (turn === null) {
           notify("Couldn't make sense of that — try naming a what and a when");
@@ -73,6 +74,14 @@ export const CompanionBar = () => {
         }
         if (turn.kind === "draft" && turn.draft !== undefined) {
           setProposal({ draft: turn.draft, coord: target.coord });
+          return;
+        }
+        if (turn.kind === "invite" && turn.circleIndex !== undefined) {
+          const c = hosted[turn.circleIndex];
+          if (c !== undefined) {
+            const url = inviteLinkFor(c, window.location.origin);
+            setInviteProposal({ coord: c.coord, name: c.name !== "" ? c.name : c.slug, url });
+          }
           return;
         }
         if (turn.kind === "rsvp" && turn.eventIndex !== undefined && turn.status !== undefined) {
@@ -147,6 +156,45 @@ export const CompanionBar = () => {
       <Text fontSize={12} color={palette.muted} textTransform="uppercase" letterSpacing={0.6}>
         Tell your companion
       </Text>
+      {inviteProposal !== null ? (
+        <YStack gap="$2">
+          <Text fontSize={14} color={palette.ink} lineHeight={20}>
+            Invite link for <Text fontWeight="700">{inviteProposal.name}</Text> — anyone with it
+            joins instantly, no account needed.
+          </Text>
+          <XStack gap="$2">
+            <Button
+              flex={1}
+              size="$3"
+              borderRadius={6}
+              backgroundColor={palette.ink}
+              color="#FFFFFF"
+              accessibilityLabel="copy invite link"
+              onPress={() => {
+                const url = inviteProposal.url;
+                void navigator.clipboard
+                  .writeText(url)
+                  .then(() => notify("Invite link copied"))
+                  .catch(() => notify("Couldn't copy — long-press the link instead"));
+                setInviteProposal(null);
+                setText("");
+              }}
+            >
+              Copy link
+            </Button>
+            <Button
+              size="$3"
+              borderRadius={6}
+              borderWidth={1}
+              borderColor={palette.border}
+              color={palette.ink}
+              onPress={() => setInviteProposal(null)}
+            >
+              Dismiss
+            </Button>
+          </XStack>
+        </YStack>
+      ) : null}
       {rsvpProposal !== null ? (
         <YStack gap="$2">
           <Text fontSize={14} color={palette.ink} lineHeight={20}>

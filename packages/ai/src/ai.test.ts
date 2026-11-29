@@ -129,4 +129,12 @@ describe("parseCompanionTurn rsvp", () => {
     const { parseCompanionTurn } = await import("./prompts.ts");
     expect(parseCompanionTurn('{"kind":"rsvp","eventIndex":0,"status":"definitely"}')).toBeNull();
   });
+
+  it("companion parser — invite intent", async () => {
+    const { parseCompanionTurn } = await import("./prompts.ts");
+    const t = parseCompanionTurn('{"kind":"invite","circleIndex":1}');
+    expect(t).toEqual({ kind: "invite", circleIndex: 1 });
+    expect(parseCompanionTurn('{"kind":"invite","circleIndex":-1}')).toBeNull();
+    expect(parseCompanionTurn('{"kind":"invite"}')).toBeNull();
+  });
 });
