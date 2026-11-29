@@ -245,16 +245,16 @@ export default function EventDetail() {
               }}
             />
             <EventForm
-              key={suggestNonce}
               hideSuggestable
               submitLabel="Send suggestion"
+              draft={suggestDraft}
+              draftNonce={suggestNonce}
               initial={{
                 title: shown.title,
                 starts: shown.starts,
                 ...(shown.ends !== undefined ? { ends: shown.ends } : {}),
                 ...(shown.location !== undefined ? { location: shown.location } : {}),
                 ...(shown.geo !== undefined ? { geo: shown.geo } : {}),
-                ...suggestDraft,
               }}
               onSubmit={(v) => {
                 void suggestChange({

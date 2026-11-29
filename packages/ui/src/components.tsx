@@ -1,9 +1,9 @@
 // Shared domain components — the single implementation of each concept
 // (AGENTS.md: exactly one EventForm in v0). Visual language: warm
 // monochrome, hairline borders, muted pastel badges, charcoal CTAs.
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
-import { Field as FormField, handleSubmit, useForm } from "@formisch/react";
+import { Field as FormField, handleSubmit, setInput, useForm } from "@formisch/react";
 import * as v from "valibot";
 import { Platform } from "react-native";
 import { Button, Card, Image, Input, Text, TextArea, XStack, YStack } from "tamagui";
@@ -226,11 +226,18 @@ const FieldError = ({ errors }: { errors: [string, ...string[]] | null }) =>
 
 export const EventForm = ({
   initial,
+  draft,
+  draftNonce,
   submitLabel,
   hideSuggestable,
   onSubmit,
 }: {
   initial?: Partial<EventFormValues>;
+  /** AI drafts apply into the live form WITHOUT remounting — user edits
+   * in fields the draft doesn't touch survive (review finding from
+   * PR #25: remount-based drafts wiped unrelated input) */
+  draft?: Partial<EventFormValues>;
+  draftNonce?: number;
   submitLabel: string;
   /** suggestion flow proposes edits — the toggle belongs to the creator */
   hideSuggestable?: boolean;
@@ -254,6 +261,23 @@ export const EventForm = ({
     },
   });
   const [busy, setBusy] = useState(false);
+
+  // apply AI drafts field-by-field into the live store — no remount,
+  // so anything the user typed into other fields survives
+  useEffect(() => {
+    if (draftNonce === undefined || draftNonce === 0 || draft === undefined) return;
+    if (draft.title !== undefined) setInput(form, { path: ["title"], input: draft.title });
+    if (draft.starts !== undefined) {
+      setInput(form, { path: ["starts"], input: toLocalInput(draft.starts) });
+    }
+    if (draft.ends !== undefined) {
+      setInput(form, { path: ["ends"], input: toLocalInput(draft.ends) });
+    }
+    if (draft.location !== undefined) setInput(form, { path: ["location"], input: draft.location });
+    if (draft.summary !== undefined) setInput(form, { path: ["summary"], input: draft.summary });
+    if (draft.image !== undefined) setInput(form, { path: ["image"], input: draft.image });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- nonce is the trigger, not the draft object identity
+  }, [draftNonce]);
 
   const onSubmitPress = handleSubmit(form, (output) => {
     setBusy(true);

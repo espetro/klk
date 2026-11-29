@@ -100,6 +100,12 @@ The handoff mechanism across hourly passes. Rules for the pass session:
 
 ## Log
 
+- 2026-11-29 — pass 26: AI drafts no longer wipe form edits (second escalated
+  PR #25 review finding). Drafts apply field-by-field via formisch
+  setInput instead of remounting the form — anything the user typed in
+  fields the draft does not touch survives. Both escalated findings now
+  closed. Golden AI path green end-to-end.
+
 - 2026-11-29 — pass 25: relay re-validates read access at delivery time, not
   just subscription setup (khatru PreventBroadcast hook) — a revoked
   agent stops receiving events on its already-open subscription

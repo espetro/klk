@@ -29,7 +29,7 @@ export default function NewEvent() {
   // a landed draft re-keys the form so its fields pick up the new values
   // deep-link prefill: /event/new?coord=..&title=..&starts=<unix> carries a
   // draft in the URL itself — companion proposals and agents both use it
-  const [draft, setDraft] = useState<Partial<EventFormValues>>(() => {
+  const [initialPrefill] = useState<Partial<EventFormValues>>(() => {
     const prefill: Partial<EventFormValues> = {};
     if (typeof params.title === "string" && params.title !== "") prefill.title = params.title;
     if (typeof params.location === "string") prefill.location = params.location;
@@ -38,6 +38,7 @@ export default function NewEvent() {
     if (Number.isFinite(st) && st > 0) prefill.starts = st;
     return prefill;
   });
+  const [draft, setDraft] = useState<Partial<EventFormValues> | undefined>(undefined);
   const [draftNonce, setDraftNonce] = useState(0);
   // the confirmation moment — posting is the emotional peak of the host
   // flow, so it gets a screen with the invite CTA instead of a silent
@@ -128,8 +129,9 @@ export default function NewEvent() {
             }}
           />
           <EventForm
-            key={draftNonce}
-            initial={draft}
+            initial={initialPrefill}
+            draft={draft}
+            draftNonce={draftNonce}
             submitLabel="Post event"
             onSubmit={(v) => {
               postEvent({ coord, ...v })
