@@ -11,7 +11,10 @@ const browser = await chromium.launch({
   executablePath: process.env.HOME + "/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome",
   args: ["--use-gl=swiftshader"],
 });
-const ctx = await browser.newContext({ viewport: { width: 1100, height: 850 } });
+const ctx = await browser.newContext({
+  viewport: { width: 1100, height: 850 },
+  recordVideo: { dir: "/tmp/klk-uitest/videos", size: { width: 1100, height: 850 } },
+});
 const page = await ctx.newPage();
 page.on("console", (m) => { if (m.type() === "error") console.log("console-err:", m.text().slice(0, 160)); });
 page.on("pageerror", (e) => console.log("pageerror:", String(e).slice(0, 200)));

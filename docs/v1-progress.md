@@ -72,7 +72,24 @@ The handoff mechanism across hourly passes. Rules for the pass session:
       unrelated edits (escalated from PR #25 review; subsumed by formisch
       migration)
 
+## New scope 2026-11-29 (user-directed)
+
+- [x] Design references distilled → `docs/research/luma-design-references.md`
+- [ ] E2E videos recorded (golden/guest-join/offline-writes)
+- [ ] P0 event confirmation moment (success screen + invite CTA)
+- [ ] P0 event page hierarchy: sticky RSVP, image-first layout, attendee faces
+- [ ] P0 per-event visual identity (accent color from palette/cover)
+- [ ] Anonymous radius-bound discovery surface + per-event anonymous-attendance flag
+- [ ] Agent Companion research: ACP-style on-device (MLKit/Foundation Models)
+      vs relay-mediated harness — adversarial analysis → docs/research/
+- [ ] MCP/API surface spec: free limited vs paid broad, hard no-bulk rule
+- [ ] Business accounts exploration (analytics surface, own-node attestation,
+      app template, zip-upload custom pages) — post-v1, spec only
+
 ## Log
+
+- 2026-11-29 — pass 10: luma/apple-invites design research + spec
+  addendum (accounts model, agentic surface, MCP/API tiers).
 
 - 2026-11-28 — pass 9: profile relay settings — the override is now
   user-visible and reversible (view effective relay + override tag,

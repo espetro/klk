@@ -15,6 +15,7 @@ async function open() {
     executablePath: exe,
     args: ["--use-gl=swiftshader"],
     viewport: { width: 1100, height: 850 },
+    recordVideo: { dir: "/tmp/klk-uitest/videos", size: { width: 1100, height: 850 } },
   });
   const page = ctx.pages()[0] ?? (await ctx.newPage());
   return { ctx, page };
