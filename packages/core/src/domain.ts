@@ -111,3 +111,18 @@ export function circleColor(coord: string): string {
   for (const ch of coord) h = (h * 33) ^ ch.charCodeAt(0);
   return CIRCLE_COLORS[Math.abs(h) % CIRCLE_COLORS.length]!;
 }
+
+/** Great-circle distance in km — for radius-bound discovery filtering. */
+export function haversineKm(
+  a: readonly [number, number],
+  b: readonly [number, number],
+): number {
+  const R = 6371;
+  const dLat = ((b[0] - a[0]) * Math.PI) / 180;
+  const dLon = ((b[1] - a[1]) * Math.PI) / 180;
+  const la1 = (a[0] * Math.PI) / 180;
+  const la2 = (b[0] * Math.PI) / 180;
+  const h =
+    Math.sin(dLat / 2) ** 2 + Math.cos(la1) * Math.cos(la2) * Math.sin(dLon / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}

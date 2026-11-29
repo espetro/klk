@@ -1,14 +1,15 @@
 // Discovery home — full-bleed map of upcoming events across circles, a
 // bottom drawer with the calendar filter (week strip collapsed, month
 // grid expanded), circle filter popover, and the event list.
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useStore } from "@nanostores/react";
 import { useRouter } from "one";
 import { Platform } from "react-native";
 import { Button, ScrollView, Text, XStack, YStack } from "tamagui";
-import { $circles, $events, $identity, $publicCircles, $publicEvents, $rsvps, circleColor, joinPublicCircle } from "@klk/core";
+import { $circles, $events, $identity, $publicCircles, $publicEvents, $rsvps, circleColor, haversineKm, joinPublicCircle } from "@klk/core";
 import { createAndConnect } from "./boot.ts";
 import { notify } from "./notify";
+import { useUrlNumber } from "./url-state.ts";
 import type { CalendarEvent } from "@klk/core";
 import { DiscoveryMap, EmptyState, EventCard, RangeCalendar, dayKey, palette } from "@klk/ui";
 import type { DayRange, DiscoveryPin } from "@klk/ui";
@@ -31,6 +32,18 @@ export const Discover = () => {
   const [range, setRange] = useState<DayRange | null>(null);
   const [hidden, setHidden] = useState<Set<string>>(new Set());
   const [filterOpen, setFilterOpen] = useState(false);
+  // radius-bound discovery: anonymous exploration is limited to events
+  // near the device. URL-driven (?radius=km) so agents can steer it.
+  const [radiusKm, setRadiusKm] = useUrlNumber("radius");
+  const [deviceGeo, setDeviceGeo] = useState<readonly [number, number] | null>(null);
+  useEffect(() => {
+    if (!("geolocation" in navigator)) return;
+    navigator.geolocation.getCurrentPosition(
+      (pos) => setDeviceGeo([pos.coords.latitude, pos.coords.longitude] as const),
+      () => {},
+      { timeout: 8000 },
+    );
+  }, []);
 
   // flatten all watched circles' events → apply circle + range filters
   const all: CalendarEvent[] = Object.values(eventsByCircle)
@@ -280,10 +293,43 @@ export const Discover = () => {
                 >
                   Open circles on this server
                 </Text>
+                {deviceGeo !== null ? (
+                  <XStack gap="$2" alignItems="center">
+                    <Text fontSize={12} color={palette.muted} flex={1}>
+                      within {radiusKm ?? 50} km of you
+                    </Text>
+                    {[25, 50, 200].map((r) => (
+                      <Text
+                        key={r}
+                        fontSize={12}
+                        fontWeight={(radiusKm ?? 50) === r ? "700" : "400"}
+                        color={(radiusKm ?? 50) === r ? palette.ink : palette.muted}
+                        cursor="pointer"
+                        accessibilityLabel={`radius ${r}km`}
+                        onPress={() => setRadiusKm(r)}
+                      >
+                        {r}km
+                      </Text>
+                    ))}
+                  </XStack>
+                ) : null}
                 {Object.values(publicCircles).map((c) => {
-                  const upcoming = (publicEvents[c.coord] ?? []).filter(
-                    (e) => e.starts * 1000 > Date.now() - 86400000,
-                  );
+                  const radius = radiusKm ?? 50;
+                  const upcoming = (publicEvents[c.coord] ?? [])
+                    .filter((e) => e.starts * 1000 > Date.now() - 86400000)
+                    .filter((e) => {
+                      // events without geo can't be bounded — show them;
+                      // geo-tagged ones are limited to the radius when the
+                      // device location is known
+                      if (e.geo === undefined || deviceGeo === null) return true;
+                      return haversineKm(deviceGeo, e.geo) <= radius;
+                    })
+                    .sort((a, b) => {
+                      if (deviceGeo === null) return a.starts - b.starts;
+                      const da = a.geo !== undefined ? haversineKm(deviceGeo, a.geo) : Infinity;
+                      const db = b.geo !== undefined ? haversineKm(deviceGeo, b.geo) : Infinity;
+                      return da - db || a.starts - b.starts;
+                    });
                   return (
                     <YStack
                       key={c.coord}
