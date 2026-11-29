@@ -10,6 +10,7 @@ import { $circles, $events, $identity, $publicCircles, $publicEvents, $rsvps, ci
 import { createAndConnect } from "./boot.ts";
 import { notify } from "./notify";
 import { useUrlNumber } from "./url-state.ts";
+import { CompanionBar } from "./companion.tsx";
 import type { CalendarEvent } from "@klk/core";
 import { DiscoveryMap, EmptyState, EventCard, RangeCalendar, dayKey, palette } from "@klk/ui";
 import type { DayRange, DiscoveryPin } from "@klk/ui";
@@ -279,6 +280,7 @@ export const Discover = () => {
                 </Button>
               </YStack>
             ) : null}
+            <CompanionBar />
             {needsReply.length > 0 || nearbyPublic.length > 0 ? (
               <YStack gap="$2">
                 <Text

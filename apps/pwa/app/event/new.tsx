@@ -13,7 +13,13 @@ import { APP_ORIGIN } from "../../src/config.ts";
 import { notify } from "../../src/notify";
 
 export default function NewEvent() {
-  const params = useParams<{ coord: string }>();
+  const params = useParams<{
+    coord: string;
+    title?: string;
+    starts?: string;
+    location?: string;
+    summary?: string;
+  }>();
   const coord = decodeURIComponent(String(params.coord ?? ""));
   const router = useRouter();
   const connected = useStore($connected);
@@ -21,7 +27,17 @@ export default function NewEvent() {
   const circle = useStore($circles)[coord];
   const [err, setErr] = useState<string>();
   // a landed draft re-keys the form so its fields pick up the new values
-  const [draft, setDraft] = useState<Partial<EventFormValues>>({});
+  // deep-link prefill: /event/new?coord=..&title=..&starts=<unix> carries a
+  // draft in the URL itself — companion proposals and agents both use it
+  const [draft, setDraft] = useState<Partial<EventFormValues>>(() => {
+    const prefill: Partial<EventFormValues> = {};
+    if (typeof params.title === "string" && params.title !== "") prefill.title = params.title;
+    if (typeof params.location === "string") prefill.location = params.location;
+    if (typeof params.summary === "string") prefill.summary = params.summary;
+    const st = Number(params.starts);
+    if (Number.isFinite(st) && st > 0) prefill.starts = st;
+    return prefill;
+  });
   const [draftNonce, setDraftNonce] = useState(0);
   // the confirmation moment — posting is the emotional peak of the host
   // flow, so it gets a screen with the invite CTA instead of a silent
