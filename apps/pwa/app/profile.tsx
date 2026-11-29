@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useStore } from "@nanostores/react";
 import { useRouter } from "one";
 import { Button, Input, ScrollView, Text, TextArea, XStack, YStack } from "tamagui";
@@ -9,6 +9,7 @@ import {
   $profiles,
   addContact,
   displayName,
+  fetchProfiles,
   removeContact,
   storedUnlockMode,
 } from "@klk/core";
@@ -36,6 +37,12 @@ export default function Profile() {
   const [perm, setPerm] = useState<NotificationPermission | "unsupported">(() =>
     typeof Notification === "undefined" ? "unsupported" : Notification.permission,
   );
+
+  // resolve contact names — the address book renders pubkeys otherwise
+  useEffect(() => {
+    const missing = contacts.filter((pk) => $profiles.get()[pk] === undefined);
+    if (missing.length > 0) void fetchProfiles(missing).catch(() => {});
+  }, [contacts]);
 
   if (identity === null) {
     return (
