@@ -12,6 +12,7 @@ type fakeStore struct {
 	defs   map[string]nostr.Event
 	claims map[string]bool
 	scopes map[string]nostr.Event
+	events map[string]nostr.Event
 }
 
 func (f *fakeStore) CircleDef(_ context.Context, c nostr.EntityPointer) (nostr.Event, bool) {
@@ -23,6 +24,10 @@ func (f *fakeStore) HasMemberClaim(_ context.Context, c nostr.EntityPointer, pk 
 }
 func (f *fakeStore) AgentScope(_ context.Context, c nostr.EntityPointer) (nostr.Event, bool) {
 	e, ok := f.scopes[coordKey(c)]
+	return e, ok
+}
+func (f *fakeStore) CircleEvent(_ context.Context, c nostr.EntityPointer, d string) (nostr.Event, bool) {
+	e, ok := f.events[coordKey(c)+"|"+d]
 	return e, ok
 }
 func (f *fakeStore) AgentScopesFor(_ context.Context, agent nostr.PubKey) []nostr.Event {
@@ -377,5 +382,38 @@ func TestPublicCircleOpenJoinAndWrites(t *testing.T) {
 	}
 	if reject, _ := CheckStore(context.Background(), ev, priv); !reject {
 		t.Fatal("private circle should still reject non-member events")
+	}
+}
+
+func TestGuestOpenEventAllowsNonMemberRSVP(t *testing.T) {
+	open := nostr.Event{
+		Kind:   KindCalendarEvent,
+		PubKey: owner,
+		Tags:   nostr.Tags{{"d", "e1"}, {"a", "31950:" + owner.Hex() + ":abc"}, {"guests", "open"}},
+	}
+	st := &fakeStore{
+		defs:   map[string]nostr.Event{coordKey(circleCoord()): circleDefEv()},
+		claims: map[string]bool{},
+		events: map[string]nostr.Event{coordKey(circleCoord()) + "|e1": open},
+	}
+	rsvp := nostr.Event{
+		Kind:   KindRSVP,
+		PubKey: stray,
+		Tags:   nostr.Tags{{"e", "e1"}, {"a", "31950:" + owner.Hex() + ":abc"}},
+	}
+	if reject, msg := CheckStore(context.Background(), rsvp, st); reject {
+		t.Fatalf("guest-open rsvp rejected: %s", msg)
+	}
+	// control: event without the flag still rejects non-member RSVPs
+	closed := open
+	closed.Tags = nostr.Tags{{"d", "e2"}, {"a", "31950:" + owner.Hex() + ":abc"}}
+	st.events[coordKey(circleCoord())+"|e2"] = closed
+	rsvp2 := nostr.Event{
+		Kind:   KindRSVP,
+		PubKey: stray,
+		Tags:   nostr.Tags{{"e", "e2"}, {"a", "31950:" + owner.Hex() + ":abc"}},
+	}
+	if reject, _ := CheckStore(context.Background(), rsvp2, st); !reject {
+		t.Fatal("non-member rsvp to a closed event should be rejected")
 	}
 }

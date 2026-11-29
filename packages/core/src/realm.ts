@@ -59,6 +59,8 @@ export interface NewEventInput {
   color?: string;
   image?: string;
   suggestable?: boolean;
+  /** open guest attendance — anyone with the link may RSVP */
+  guests?: boolean;
 }
 
 export interface SuggestChangeInput {
@@ -501,6 +503,7 @@ export function createRealm(): Realm {
     const col = tag("color");
     if (col !== undefined) out.color = col;
     if (tag("suggestable") === "1") out.suggestable = true;
+    if (tag("guests") === "open") out.guestsOpen = true;
     return out;
   }
 
@@ -649,6 +652,7 @@ export function createRealm(): Realm {
         ...(input.image !== undefined ? { image: input.image } : {}),
         ...(input.color !== undefined ? { color: input.color } : {}),
         ...(input.suggestable === true ? { suggestable: true } : {}),
+        ...(input.guests === true ? { guests: true } : {}),
         ...(sealed !== undefined
           ? { sealed }
           : input.summary !== undefined

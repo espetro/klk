@@ -105,3 +105,23 @@ func (s *Store) Members(ctx context.Context, coord nostr.EntityPointer) []nostr.
 	}
 	return out
 }
+
+// CircleEvent returns the newest calendar event at `d` within the circle
+// at coord — for per-event policy evaluation (guest-attendance flags).
+func (s *Store) CircleEvent(ctx context.Context, coord nostr.EntityPointer, d string) (nostr.Event, bool) {
+	a := fmt.Sprintf("%d:%s:%s", policy.KindCircle, coord.PublicKey.Hex(), coord.Identifier)
+	filter := nostr.Filter{
+		Kinds: []nostr.Kind{policy.KindCalendarEvent},
+		Tags:  nostr.TagMap{"a": []string{a}, "d": []string{d}},
+		Limit: 4,
+	}
+	var newest nostr.Event
+	found := false
+	for ev := range s.ES.QueryEvents(filter, 4) {
+		if !found || ev.CreatedAt > newest.CreatedAt {
+			newest = ev
+			found = true
+		}
+	}
+	return newest, found
+}

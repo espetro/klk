@@ -46,6 +46,9 @@ type Store interface {
 	AgentScope(ctx context.Context, coord nostr.EntityPointer) (nostr.Event, bool)
 	// AgentScopesFor lists scope events naming pubkey as the agent.
 	AgentScopesFor(ctx context.Context, agent nostr.PubKey) []nostr.Event
+	// CircleEvent returns the newest calendar event with `d` in the circle
+	// at coord — needed to evaluate per-event guest-attendance flags.
+	CircleEvent(ctx context.Context, coord nostr.EntityPointer, d string) (nostr.Event, bool)
 }
 
 // IsPublicCircle reports whether the circle definition carries
@@ -53,6 +56,17 @@ type Store interface {
 func IsPublicCircle(def nostr.Event) bool {
 	for _, tag := range def.Tags {
 		if len(tag) >= 2 && tag[0] == "visibility" && tag[1] == "public" {
+			return true
+		}
+	}
+	return false
+}
+
+// eventGuestsOpen reports whether a calendar event carries guests=open —
+// the host's explicit choice to let non-members RSVP.
+func eventGuestsOpen(ev nostr.Event) bool {
+	for _, tag := range ev.Tags {
+		if len(tag) >= 2 && tag[0] == "guests" && tag[1] == "open" {
 			return true
 		}
 	}
@@ -138,6 +152,15 @@ func CheckStore(ctx context.Context, ev nostr.Event, st Store) (reject bool, msg
 			if ev.Kind != KindSuggestion {
 				if def, ok := st.CircleDef(ctx, c); ok && IsPublicCircle(def) {
 					continue
+				}
+			}
+			// RSVPs to a guests-open event are open even in private
+			// circles — the host explicitly invited the public in
+			if ev.Kind == KindRSVP {
+				if etag := ev.Tags.Find("e"); len(etag) >= 2 {
+					if cev, ok := st.CircleEvent(ctx, c, etag[1]); ok && eventGuestsOpen(cev) {
+						continue
+					}
 				}
 			}
 			if !IsMember(ctx, st, c, ev.PubKey) && !delegationCovers(ctx, st, ev, c) {
