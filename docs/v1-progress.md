@@ -100,6 +100,16 @@ The handoff mechanism across hourly passes. Rules for the pass session:
 
 ## Log
 
+- 2026-11-29 — pass 19: MCP/API act surface first slice. POST
+  /api/act/publish accepts signed calendar events + RSVPs through the
+  same policy pipeline as the websocket path — the event signature IS
+  the auth, no credentials to leak. Circle creation/claims/scopes stay
+  websocket-only so the narrow surface cannot bootstrap authority.
+  Reads never appear here — the moat rule. Plus a machine-readable
+  discovery doc at GET /api/act. Gotcha found: khatru AddEvent stores
+  but does not broadcast — HTTP-published events must notify listeners
+  explicitly. 8/8 core tests green.
+
 - 2026-11-29 — pass 18: business accounts spec draft
   (docs/spec/2026-11-29-business-accounts.md): tiers, analytics surface
   (aggregates only, moat intact), behavioral own-node attestation via
