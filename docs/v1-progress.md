@@ -104,6 +104,11 @@ The handoff mechanism across hourly passes. Rules for the pass session:
 
 ## Log
 
+- 2026-11-29 — pass 31: hosting nudge in the For-you strip — events you
+  created with thin RSVPs surface with an "invite?" prompt linking to
+  the share surface. Anti-viral rules govern discovery, not the host
+  remembering to actually invite their people.
+
 - 2026-11-29 — pass 30: companion invite management — "invite people to
   the crew" produces the circle invite link, copyable in place. The
   router now carries circle context; invite intent joins draft/answer/
