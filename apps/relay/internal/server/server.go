@@ -77,6 +77,26 @@ func New(dbPath, staticDir string, aiCfg AIConfig) (http.Handler, func(), error)
 	// reads need auth → trigger the NIP-42 challenge on connect
 	rl.OnConnect = func(ctx context.Context) { khatru.RequestAuth(ctx) }
 
+	// re-validate read access at delivery time, not just subscription
+	// setup: a revoked agent scope or removed member stops receiving
+	// events immediately instead of keeping its already-open sub
+	rl.PreventBroadcast = func(ws *khatru.WebSocket, _ nostr.Filter, ev nostr.Event) bool {
+		coords := policy.CircleCoords(ev)
+		if len(coords) == 0 {
+			return false // self-scoped kinds (profiles, contacts) go to anyone authed
+		}
+		if len(ws.AuthedPublicKeys) == 0 {
+			return true
+		}
+		authed := ws.AuthedPublicKeys[len(ws.AuthedPublicKeys)-1]
+		for _, c := range coords {
+			if !policy.CanRead(ws.Context, store, c, authed) {
+				return true
+			}
+		}
+		return false
+	}
+
 	mux := rl.Router()
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusOK)

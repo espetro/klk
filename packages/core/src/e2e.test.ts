@@ -3,6 +3,7 @@
 import { describe, expect, it } from "vitest";
 import {
   CAP_POST_EVENT,
+  KIND_CALENDAR_EVENT,
   CAP_READ,
   KlkRelay,
   buildCalendarEvent,
@@ -371,6 +372,56 @@ describe.skipIf(!RUN)("v0 loop over a live relay", () => {
     );
     expect(rejected.ok).toBe(false);
     await strangerRealm.disconnect();
+  });
+
+
+  it("revoked agent stops receiving events on its open subscription", async () => {
+    const owner = generateKeypair();
+    const agent = generateKeypair();
+
+    await connect(owner, { relayUrl: RELAY_URL });
+    const circle = await createCircle("revocation e2e", "hosted");
+    await grantAgentScope({
+      scopeId: "rev-test",
+      agent: agent.pubkey,
+      circles: [circle.coord],
+      caps: [CAP_READ, CAP_POST_EVENT],
+    });
+    await wait(200);
+
+    // agent opens a live read subscription on the circle
+    const ar = await KlkRelay.connect(RELAY_URL, agent.secretKey);
+    const received: string[] = [];
+    const sub = ar.subscribe(
+      [{ kinds: [KIND_CALENDAR_EVENT], "#a": [circle.coord] }],
+      { onevent: (ev) => received.push(ev.tags.find((t) => t[0] === "d")?.[1] ?? "") },
+    );
+    await wait(200);
+
+    // first event flows to the agent
+    await postEvent({ coord: circle.coord, id: "before-revoke", title: "before", starts: Math.floor(Date.now() / 1000) + 3600 });
+    await until(() => received.includes("before-revoke"));
+
+    // owner revokes: same `d` republished with a past expiration —
+    // the addressable replace supersedes the grant relay-side. The wait
+    // guarantees a strictly newer created_at — a same-second tie lets
+    // the store keep the stale grant
+    await wait(1100)
+    await grantAgentScope({
+      scopeId: "rev-test",
+      agent: agent.pubkey,
+      circles: [circle.coord],
+      caps: [CAP_READ, CAP_POST_EVENT],
+      expiration: Math.floor(Date.now() / 1000) - 60,
+    });
+    await wait(300);
+
+    // second event must NOT reach the agent's still-open subscription
+    await postEvent({ coord: circle.coord, id: "after-revoke", title: "after", starts: Math.floor(Date.now() / 1000) + 7200 });
+    await wait(700);
+    expect(received.includes("after-revoke")).toBe(false);
+    sub();
+    await disconnect();
   });
 
 });

@@ -180,6 +180,21 @@ func inviteTagValue(ev nostr.Event) string {
 	return ""
 }
 
+// CanRead reports whether pubkey may read circle-scoped content right
+// NOW — membership, the circle being public, or a live delegation read
+// scope. Used both at subscription setup and per-event broadcast, so a
+// revoked agent stops receiving events immediately rather than keeping
+// its already-open subscription.
+func CanRead(ctx context.Context, st Store, coord nostr.EntityPointer, pubkey nostr.PubKey) bool {
+	if IsMember(ctx, st, coord, pubkey) {
+		return true
+	}
+	if def, ok := st.CircleDef(ctx, coord); ok && IsPublicCircle(def) {
+		return true
+	}
+	return readScopeCovers(ctx, st, pubkey, coord, CapRead)
+}
+
 // CheckRequest decides whether a filter may run for this connection.
 // All reads require NIP-42 auth; filters referencing circles require
 // membership in every tagged circle (or a live read scope for agents).
@@ -195,15 +210,9 @@ func CheckRequest(ctx context.Context, filter nostr.Filter, st Store) (reject bo
 	}
 
 	for _, ref := range RequestCircles(filter) {
-		if IsMember(ctx, st, ref, authed) || readScopeCovers(ctx, st, authed, ref, CapRead) {
-			continue
+		if !CanRead(ctx, st, ref, authed) {
+			return true, "restricted: not a member of that circle"
 		}
-		// public circles are world-readable — that's what public means;
-		// the moat protects private data, not data owners marked public
-		if def, ok := st.CircleDef(ctx, ref); ok && IsPublicCircle(def) {
-			continue
-		}
-		return true, "restricted: not a member of that circle"
 	}
 
 	if !requestTouchesCircle(filter) {
