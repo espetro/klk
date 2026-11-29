@@ -102,6 +102,12 @@ The handoff mechanism across hourly passes. Rules for the pass session:
 
 ## Log
 
+- 2026-11-29 — pass 29: guests-open events share the event deep link
+  (zero-friction RSVP path) beside the circle invite. Testing note: the
+  e2e harness static server must serve a CURRENT dist — a stale build
+  produces failures that look like app regressions; rebuild before
+  trusting a red.
+
 - 2026-11-29 — pass 28: multi-relay slice B — routing live. Member claims,
   posts, outbox flushes and circle watches all route to the circle home
   server through the pool (lazy secondary connections). The PWA join

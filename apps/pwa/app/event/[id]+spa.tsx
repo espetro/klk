@@ -204,11 +204,21 @@ export default function EventDetail() {
           {shown.summary}
         </Text>
       ) : null}
+      {circle !== undefined && shown.guestsOpen === true ? (
+        // guests-open events: the event deep link IS the shareable —
+        // recipients see the event and RSVP without joining anything
+        <ShareActions
+          url={`${APP_ORIGIN}/event/${shown.id}`}
+          title={shown.title}
+          text={`${shown.title} — open to guests, no account needed`}
+          onCopied={notify}
+        />
+      ) : null}
       {circle !== undefined ? (
         <ShareActions
           url={inviteLinkFor(circle, APP_ORIGIN)}
-          title={shown.title}
-          text={`${shown.title} — join the circle to see the plan and RSVP`}
+          title={circle.name !== "" ? circle.name : shown.title}
+          text={`Join ${circle.name !== "" ? circle.name : "the circle"} to see the plan and RSVP`}
           onCopied={notify}
         />
       ) : null}
