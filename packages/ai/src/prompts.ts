@@ -179,12 +179,14 @@ export function recapMessages(circleName: string, events: RecapEventInput[]): Ch
 // happening (answer from the context we already hold client-side —
 // spec §2: no new read path, the moat rule applied to the agent too).
 export interface CompanionTurn {
-  kind: "draft" | "answer" | "rsvp";
+  kind: "draft" | "answer" | "rsvp" | "invite";
   draft?: EventDraft;
   answer?: string;
   /** RSVP intent: which context event (index) and what status */
   eventIndex?: number;
   status?: "yes" | "no" | "maybe";
+  /** invite intent: which circle (index into the circles list) */
+  circleIndex?: number;
 }
 
 export interface CompanionEventInput {
@@ -198,6 +200,7 @@ export interface CompanionEventInput {
 export function companionMessages(
   text: string,
   events: CompanionEventInput[],
+  circles: string[] = [],
   now: Date = new Date(),
 ): ChatMessage[] {
   return [
@@ -205,7 +208,8 @@ export function companionMessages(
       role: "system",
       content: `You are the companion inside a group-events app. The user either tells you something they want to plan, or asks about what is happening. Reply with ONLY a JSON object, no markdown fences, no commentary.
 If they are planning something: {"kind":"draft","title":string,"start":"ISO-8601 or null","end":"ISO-8601 or null","location":"string or null","summary":"string or null"} — resolve relative dates against the current time; title short and concrete.
-If they are asking a question or chatting: {"kind":"answer","answer":string} — answer from the upcoming-events context below, one or two casual sentences, no exclamation marks. If the context doesn't cover it, say what you CAN see instead of apologizing.`,
+If they are asking a question or chatting: {"kind":"answer","answer":string} — answer from the upcoming-events context below, one or two casual sentences, no exclamation marks. If the context doesn't cover it, say what you CAN see instead of apologizing.
+If they want to invite people or get/share an invite link for a circle: {"kind":"invite","circleIndex":number} — circleIndex indexes the circles list below.`,
     },
     {
       role: "user",
@@ -216,6 +220,7 @@ Upcoming events across the user's circles: ${JSON.stringify(
           starts: new Date(e.starts * 1000).toISOString(),
         })),
       )}
+Circles the user belongs to: ${JSON.stringify(circles)}
 User says: ${text}`,
     },
   ];
@@ -233,6 +238,11 @@ export function parseCompanionTurn(content: string): CompanionTurn | null {
     const draft = parseFields(o);
     if (draft.title === undefined && draft.starts === undefined) return null;
     return { kind: "draft", draft };
+  }
+  if (o.kind === "invite") {
+    const ci = typeof o.circleIndex === "number" ? o.circleIndex : -1;
+    if (ci < 0) return null;
+    return { kind: "invite", circleIndex: ci };
   }
   if (o.kind === "rsvp") {
     const idx = typeof o.eventIndex === "number" ? o.eventIndex : -1;

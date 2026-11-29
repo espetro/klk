@@ -67,6 +67,7 @@ export async function companionTurn(
   transport: AiTransport,
   text: string,
   events: CompanionEventInput[],
+  circles: string[] = [],
 ): Promise<CompanionTurn | null> {
-  return parseCompanionTurn(await chat(transport, companionMessages(text, events)));
+  return parseCompanionTurn(await chat(transport, companionMessages(text, events, circles)));
 }

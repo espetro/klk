@@ -102,6 +102,11 @@ The handoff mechanism across hourly passes. Rules for the pass session:
 
 ## Log
 
+- 2026-11-29 — pass 30: companion invite management — "invite people to
+  the crew" produces the circle invite link, copyable in place. The
+  router now carries circle context; invite intent joins draft/answer/
+  rsvp. ai tests 15/15.
+
 - 2026-11-29 — pass 29: guests-open events share the event deep link
   (zero-friction RSVP path) beside the circle invite. Testing note: the
   e2e harness static server must serve a CURRENT dist — a stale build
