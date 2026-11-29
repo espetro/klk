@@ -100,6 +100,10 @@ The handoff mechanism across hourly passes. Rules for the pass session:
 
 ## Log
 
+- 2026-11-29 — pass 24: anti-viral discovery ranking — public circles sort
+  by soonest real activity and nothing else. No popularity loops, no
+  engagement bait, per the recommendation research.
+
 - 2026-11-29 — pass 23: companion acts now — the RSVP intent closes the
   triangle (plan/ask/act). "I'm in for the dinner" parses to a
   positional match against the upcoming-events context, renders a
