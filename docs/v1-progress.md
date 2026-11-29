@@ -100,6 +100,10 @@ The handoff mechanism across hourly passes. Rules for the pass session:
 
 ## Log
 
+- 2026-11-29 — pass 22: voice input on the companion bar via the Web Speech
+  API where the platform ships it; the button hides where unsupported
+  rather than promising what is not there. Regression green.
+
 - 2026-11-29 — pass 21: companion understands questions now, not just plans.
   One router prompt classifies the turn: plan → structured draft
   (unchanged flow), ask → answer composed from the upcoming-events
