@@ -100,6 +100,12 @@ The handoff mechanism across hourly passes. Rules for the pass session:
 
 ## Log
 
+- 2026-11-29 — pass 23: companion acts now — the RSVP intent closes the
+  triangle (plan/ask/act). "I'm in for the dinner" parses to a
+  positional match against the upcoming-events context, renders a
+  confirm card, writes on confirm — never silently. Parser unit tests
+  14/14; regression green.
+
 - 2026-11-29 — pass 22: voice input on the companion bar via the Web Speech
   API where the platform ships it; the button hides where unsupported
   rather than promising what is not there. Regression green.
