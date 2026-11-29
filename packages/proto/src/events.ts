@@ -24,6 +24,8 @@ export interface CircleDefParams {
   tier: CircleTier;
   invite: string; // invite secret carried in join links
   sealed?: string; // sealed content blob (tier 'sealed' only)
+  /** 'public': anyone can join/post/RSVP; absent/'private': invite-only */
+  visibility?: "public" | "private";
 }
 
 export function buildCircleDef(p: CircleDefParams): EventTemplate {
@@ -39,6 +41,7 @@ export function buildCircleDef(p: CircleDefParams): EventTemplate {
       ["d", p.slug],
       ["invite", p.invite],
       ["tier", p.tier],
+      ...(p.visibility === "public" ? [["visibility", "public"]] : []),
     ],
   };
 }

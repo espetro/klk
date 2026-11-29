@@ -48,6 +48,17 @@ type Store interface {
 	AgentScopesFor(ctx context.Context, agent nostr.PubKey) []nostr.Event
 }
 
+// IsPublicCircle reports whether the circle definition carries
+// visibility=public — anyone may join, post, or RSVP without an invite.
+func IsPublicCircle(def nostr.Event) bool {
+	for _, tag := range def.Tags {
+		if len(tag) >= 2 && tag[0] == "visibility" && tag[1] == "public" {
+			return true
+		}
+	}
+	return false
+}
+
 // IsMember reports whether pubkey is a member of the circle at coord:
 // the owner, or anyone with an accepted member-claim.
 func IsMember(ctx context.Context, st Store, coord nostr.EntityPointer, pubkey nostr.PubKey) bool {
@@ -105,6 +116,9 @@ func CheckStore(ctx context.Context, ev nostr.Event, st Store) (reject bool, msg
 			if def.PubKey == ev.PubKey {
 				continue // owner asserting membership
 			}
+			if IsPublicCircle(def) {
+				continue // public circles are open to join
+			}
 			// joiners must present the circle's invite secret (carried in
 			// the invite link); a circle with no invite tag is closed
 			if inv := inviteTagValue(def); inv == "" || inv != inviteTagValue(ev) {
@@ -116,6 +130,16 @@ func CheckStore(ctx context.Context, ev nostr.Event, st Store) (reject bool, msg
 		// member of every circle they post to, or carry a live
 		// delegation scope granting the capability for that circle
 		for _, c := range CircleCoords(ev) {
+			if IsMember(ctx, st, c, ev.PubKey) || delegationCovers(ctx, st, ev, c) {
+				continue
+			}
+			// public circles open event/rsvp writes to anyone; member
+			// suggestions stay restricted so outsiders can't deface events
+			if ev.Kind != KindSuggestion {
+				if def, ok := st.CircleDef(ctx, c); ok && IsPublicCircle(def) {
+					continue
+				}
+			}
 			if !IsMember(ctx, st, c, ev.PubKey) && !delegationCovers(ctx, st, ev, c) {
 				return true, "restricted: not a member of that circle"
 			}

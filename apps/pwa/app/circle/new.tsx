@@ -13,10 +13,11 @@ import { notify } from "../../src/notify";
 const circleSchema = v.object({
   name: v.pipe(v.string(), v.trim(), v.minLength(1, "Name your circle")),
   tier: v.picklist(["hosted", "sealed"]),
+  visibility: v.picklist(["private", "public"]),
 });
 
 export default function NewCircle() {
-  const form = useForm({ schema: circleSchema, initialInput: { name: "", tier: "hosted" } });
+  const form = useForm({ schema: circleSchema, initialInput: { name: "", tier: "hosted", visibility: "private" } });
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string>();
   const connected = useStore($connected);
@@ -49,7 +50,9 @@ export default function NewCircle() {
     setBusy(true);
     setErr(undefined);
     try {
-      const c = await createCircle(output.name, output.tier as CircleTier);
+      // sealed circles are invite-only by construction — public+sealed is a contradiction
+      const vis = output.tier === "sealed" ? "private" : output.visibility;
+      const c = await createCircle(output.name, output.tier as CircleTier, vis);
       notify("Circle created — share the invite link");
       router.replace(`/circle/${encodeURIComponent(c.coord)}` as never);
     } catch (e) {
@@ -111,6 +114,42 @@ export default function NewCircle() {
                 {tier === "sealed"
                   ? "Locked end-to-end — only users' devices can read what's inside. Agents and calendar sync can't help here."
                   : "The relay can read this circle — that's what lets agents and calendar sync work."}
+              </Text>
+            </>
+          );
+        }}
+      </FormField>
+      <FormField of={form} path={["visibility"]}>
+        {(visField) => {
+          const vis = (visField.input as "private" | "public" | undefined) ?? "private";
+          return (
+            <>
+              <Field label="Who can join">
+                <XStack gap="$2">
+                  {(["private", "public"] as const).map((vv) => {
+                    const active = vis === vv;
+                    return (
+                      <Button
+                        key={vv}
+                        flex={1}
+                        borderRadius={6}
+                        accessibilityLabel={`visibility ${vv}`}
+                        backgroundColor={active ? palette.ink : palette.surface}
+                        borderWidth={1}
+                        borderColor={active ? palette.ink : palette.border}
+                        color={active ? "#FFFFFF" : palette.ink}
+                        onPress={() => visField.onChange(vv)}
+                      >
+                        {vv === "private" ? "Invite only" : "Public"}
+                      </Button>
+                    );
+                  })}
+                </XStack>
+              </Field>
+              <Text fontSize={13} color={palette.muted} lineHeight={19}>
+                {vis === "public"
+                  ? "Anyone who finds this circle can join, post events, and RSVP — no invite needed. Good for communities and meetups."
+                  : "Only people with the invite link can join."}
               </Text>
             </>
           );

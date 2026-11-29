@@ -80,7 +80,7 @@ export const AgentActivity = ({ coord }: { coord: string }) => {
         justifyContent="space-between"
         alignItems="center"
         onPress={() => setExpanded(!expanded)}
-        {...({ cursor: "pointer" } as never)}
+        {...({ cursor: "pointer" } as object)}
       >
         <Text fontSize={15} fontWeight="600" color={palette.ink}>
           Agent activity

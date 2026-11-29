@@ -321,3 +321,61 @@ func TestCheckRequestScoping(t *testing.T) {
 		t.Fatal("kindless self filter should be rejected")
 	}
 }
+
+func publicCircleDefEv() nostr.Event {
+	ev := circleDefEv()
+	ev.Tags = append(ev.Tags, nostr.Tag{"visibility", "public"})
+	return ev
+}
+
+func TestPublicCircleOpenJoinAndWrites(t *testing.T) {
+	st := &fakeStore{
+		defs:   map[string]nostr.Event{coordKey(circleCoord()): publicCircleDefEv()},
+		claims: map[string]bool{},
+	}
+	// stranger joins with NO invite — allowed in a public circle
+	claim := nostr.Event{
+		Kind:   KindCircleMember,
+		PubKey: stray,
+		Tags:   nostr.Tags{{"a", "31950:" + owner.Hex() + ":abc"}},
+	}
+	if reject, msg := CheckStore(context.Background(), claim, st); reject {
+		t.Fatalf("public circle join rejected: %s", msg)
+	}
+	// stranger posts an event — allowed
+	ev := nostr.Event{
+		Kind:   KindCalendarEvent,
+		PubKey: stray,
+		Tags:   nostr.Tags{{"a", "31950:" + owner.Hex() + ":abc"}, {"d", "e1"}},
+	}
+	if reject, msg := CheckStore(context.Background(), ev, st); reject {
+		t.Fatalf("public circle event rejected: %s", msg)
+	}
+	// stranger RSVPs — allowed
+	rsvp := nostr.Event{
+		Kind:   KindRSVP,
+		PubKey: stray,
+		Tags:   nostr.Tags{{"a", "31950:" + owner.Hex() + ":abc"}, {"d", "r1"}},
+	}
+	if reject, msg := CheckStore(context.Background(), rsvp, st); reject {
+		t.Fatalf("public circle rsvp rejected: %s", msg)
+	}
+	// stranger's suggestion still rejected — public circles open
+	// attendance, not event governance
+	sug := nostr.Event{
+		Kind:   KindSuggestion,
+		PubKey: stray,
+		Tags:   nostr.Tags{{"a", "31950:" + owner.Hex() + ":abc"}, {"d", "s1"}},
+	}
+	if reject, _ := CheckStore(context.Background(), sug, st); !reject {
+		t.Fatal("public circle suggestion by non-member should be rejected")
+	}
+	// control: private circle still rejects a stranger's event
+	priv := &fakeStore{
+		defs:   map[string]nostr.Event{coordKey(circleCoord()): circleDefEv()},
+		claims: map[string]bool{},
+	}
+	if reject, _ := CheckStore(context.Background(), ev, priv); !reject {
+		t.Fatal("private circle should still reject non-member events")
+	}
+}

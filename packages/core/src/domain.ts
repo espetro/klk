@@ -8,6 +8,8 @@ export interface Circle {
   name: string;
   tier: CircleTier;
   members: string[]; // pubkeys
+  /** public circles accept anyone; private are invite-only */
+  visibility?: "public" | "private";
   inviteSecret: string;
 }
 
@@ -64,6 +66,7 @@ export function circleFromDef(
   owner: string,
   content: string,
   inviteSecret: string,
+  visibility?: "public" | "private",
 ): Circle {
   let name = "";
   let tier: CircleTier = "hosted";
@@ -81,6 +84,7 @@ export function circleFromDef(
     name,
     tier,
     members: [owner],
+    ...(visibility !== undefined ? { visibility } : {}),
     inviteSecret,
   };
 }

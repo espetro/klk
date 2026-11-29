@@ -123,7 +123,7 @@ export interface Realm {
   $connected: WritableAtom<boolean>;
   connect(identity: Keypair | null, opts: ClientOptions): Promise<void>;
   disconnect(): Promise<void>;
-  createCircle(name: string, tier: "hosted" | "sealed"): Promise<Circle>;
+  createCircle(name: string, tier: "hosted" | "sealed", visibility?: "public" | "private"): Promise<Circle>;
   inviteLinkFor(circle: Circle, baseUrl: string): string;
   joinCircle(fragment: string): Promise<Circle>;
   discoverCircles(): Promise<void>;
@@ -274,7 +274,7 @@ export function createRealm(): Realm {
 
   // ---------- circles ----------
 
-  async function createCircle(name: string, tier: "hosted" | "sealed"): Promise<Circle> {
+  async function createCircle(name: string, tier: "hosted" | "sealed", visibility?: "public" | "private"): Promise<Circle> {
     const kp = requireIdentity();
     const r = requireRelay();
     const slug = `c-${Math.random().toString(36).slice(2, 10)}`;
@@ -295,6 +295,7 @@ export function createRealm(): Realm {
         name,
         tier,
         invite,
+        ...(visibility !== undefined ? { visibility } : {}),
         ...(sealedContent !== undefined ? { sealed: sealedContent } : {}),
       }),
     );
@@ -303,7 +304,7 @@ export function createRealm(): Realm {
     // owner claims membership so the ACL learns them
     await r.publish(buildMemberClaim({ coord, invite }));
 
-    const circle = circleFromDef(coord, kp.pubkey, JSON.stringify({ name, tier }), invite);
+    const circle = circleFromDef(coord, kp.pubkey, JSON.stringify({ name, tier }), invite, visibility);
     $circles.setKey(coord, circle);
     watchCircle(circle);
     return circle;
@@ -388,7 +389,8 @@ export function createRealm(): Realm {
         // circle def update — refresh name/tier
         const c = $circles.get()[coord];
         const inv = ev.tags.find((t) => t[0] === "invite")?.[1] ?? c?.inviteSecret ?? "";
-        const def = circleFromDef(coord, ev.pubkey, ev.content, inv);
+        const vis = ev.tags.find((t) => t[0] === "visibility")?.[1];
+        const def = circleFromDef(coord, ev.pubkey, ev.content, inv, vis === "public" ? "public" : undefined);
         if (c !== undefined) def.members = c.members;
         $circles.setKey(coord, def);
         void fetchProfiles([ev.pubkey]).catch(() => {});
@@ -514,9 +516,10 @@ export function createRealm(): Realm {
       if (coord === "") continue;
       const invite = ev.tags.find((t) => t[0] === "invite")?.[1] ?? "";
       if ($circles.get()[coord] === undefined) {
+        const vis = ev.tags.find((t) => t[0] === "visibility")?.[1];
         const circle: Circle =
           ev.kind === KIND_CIRCLE
-            ? circleFromDef(coord, kp.pubkey, ev.content, invite)
+            ? circleFromDef(coord, kp.pubkey, ev.content, invite, vis === "public" ? "public" : undefined)
             : {
                 coord,
                 slug: coord.split(":")[2] ?? "",

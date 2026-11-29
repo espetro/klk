@@ -100,6 +100,12 @@ The handoff mechanism across hourly passes. Rules for the pass session:
 
 ## Log
 
+- 2026-11-29 — pass 13: public circles slice 1. `visibility` tag on circle
+  defs; relay policy opens join/event/RSVP writes for public circles
+  (suggestions stay member-only — attendance is open, governance is not);
+  circle-create form gets an Invite-only/Public picker, forced private
+  for sealed circles. Policy unit tests + core e2e 6/6 green.
+
 - 2026-11-29 — pass 12: agent activity view. Data path was already proven
   by core e2e (delegation ingest, 6/6 green); UI renders only when
   agent actions exist. Guest-join browser regression green.
