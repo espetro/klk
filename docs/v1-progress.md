@@ -45,14 +45,14 @@ The handoff mechanism across hourly passes. Rules for the pass session:
 ## Phase 3 — public circles + discovery
 
 - [x] Recommendation research → `docs/research/recommendation.md`
-- [ ] Public circles: anyone-can-post events
-- [ ] Visibility/recommendation surface
-- [ ] Friends management
+- [x] Public circles: anyone-can-post events (passes 13-14)
+- [x] Visibility/recommendation surface (anti-viral activity ranking, pass 24)
+- [x] Friends management (contacts UI + profile resolution, pass 17)
 
 ## Phase 4 — agent companion
 
 - [x] ACP vs in-app harness evaluation → `docs/research/agent-companion.md`
-- [ ] In-app harness (builds on shipped AI integration)
+- [x] In-app harness — companion bar: plan/ask/act + voice (passes 16-23)
 - [x] Member-facing agent activity view — per-circle section listing
   what agents did (posted/RSVPed/suggested) attributed to their
   delegator, URL-flag driven (?agentlog=1)
@@ -99,6 +99,12 @@ The handoff mechanism across hourly passes. Rules for the pass session:
       app template, zip-upload custom pages) — post-v1, spec only
 
 ## Log
+
+- 2026-11-29 — ledger sync: public circles, friends, in-app harness all
+  shipped in passes 13-24; checkmarks caught up. Remaining open items
+  need no user decision: simultaneous multi-relay (big), theme polish
+  (diffuse), native Wave-E residuals. Blocked on user: backend deploy,
+  billing rail for paid tiers.
 
 - 2026-11-29 — pass 24: anti-viral discovery ranking — public circles sort
   by soonest real activity and nothing else. No popularity loops, no
