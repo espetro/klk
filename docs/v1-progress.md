@@ -36,7 +36,7 @@ The handoff mechanism across hourly passes. Rules for the pass session:
       calls) the surface is small and already promise-based. Revisit only
       if a genuinely pull-based surface appears.
 - [x] No-auth join flow polish: guest joins event via link, zero friction
-- [ ] Multi-relay config — slice 1 DONE (invite links encode the circle's
+- [x] Multi-relay config — slice 1 DONE (invite links encode the circle's
   relay, join adopts it into a device override, reload-guarded); still
   DONE: simultaneous multi-relay — pool infrastructure, homeRelay
   tracking, read/write routing to circle home servers, cross-relay e2e
@@ -70,11 +70,10 @@ The handoff mechanism across hourly passes. Rules for the pass session:
 - [ ] Map pin-picking on native (search-and-pin only today)
 - [ ] React Compiler verification on native babel path
 - [ ] Real-device passkey check (never testable on sims)
-- [ ] Revoked agents keep open subscriptions — relay must re-validate
-      scope liveness at broadcast time (escalated from PR #25 review)
-- [ ] EventForm controlled-inputs refactor — AI draft remount wipes
-      unrelated edits (escalated from PR #25 review; subsumed by formisch
-      migration)
+- [x] Revoked agents keep open subscriptions — relay re-validates read
+      access at delivery (pass: PR #54, broadcast-time policy check)
+- [x] EventForm controlled-inputs refactor — drafts apply field-by-field
+      via formisch setInput, no remount, user edits survive (PR #55)
 
 ## New scope 2026-11-29 (user-directed)
 
@@ -90,15 +89,18 @@ The handoff mechanism across hourly passes. Rules for the pass session:
 - [x] P0 per-event visual identity — curated 6-accent picker in
   EventForm, color tag on the event, accents the detail page
   (date + RSVP card) and wins over circle color on cards
-- [ ] Anonymous radius-bound discovery surface + per-event anonymous-attendance flag
+- [x] Anonymous radius-bound discovery surface + per-event anonymous-attendance flag
+      (radius filter 25/50/200km distance-sorted on discovery, pass 15;
+      guests-open flag + permalink fallback, pass 21)
 - [x] Agent Companion adversarial research →
       `docs/research/agent-companion-integration.md` (hybrid router:
       on-device drafting, relay frontier reasoning, proactive surface first)
 - [x] MCP/API surface spec → `docs/research/mcp-api-surface.md`
       (act-not-read monetization, insights scoped to ownership, hard
       no-bulk lines enumerated)
-- [ ] Business accounts exploration (analytics surface, own-node attestation,
-      app template, zip-upload custom pages) — post-v1, spec only
+- [x] Business accounts exploration — spec at
+      `docs/spec/2026-11-29-business-accounts.md` (tiers, analytics-with-moat,
+      own-node attestation, zip-upload pages); implementation post-v1
 
 ## Log
 
