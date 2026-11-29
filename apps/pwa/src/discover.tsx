@@ -112,6 +112,18 @@ export const Discover = () => {
       .sort((a, b) => (a.distKm ?? Infinity) - (b.distKm ?? Infinity))
       .slice(0, 5);
 
+  // hosting nudge — events I created this week or next with thin RSVPs.
+  // the anti-viral ranking rule applies to discovery, not to the host
+  // remembering to actually invite their people
+  const hostingNudge = all.filter(
+    (e) =>
+      identity !== null &&
+      e.pubkey === identity.pubkey &&
+      e.starts > nowSec &&
+      e.starts < weekOut * 2 &&
+      (rsvps[`${e.coord}:${e.id}`]?.filter((r) => r.status === "yes").length ?? 0) < 2,
+  );
+
   const circleList = Object.values(circles);
   const toggleCircle = (coord: string) => {
     const next = new Set(hidden);
@@ -281,7 +293,7 @@ export const Discover = () => {
               </YStack>
             ) : null}
             <CompanionBar />
-            {needsReply.length > 0 || nearbyPublic.length > 0 ? (
+            {needsReply.length > 0 || nearbyPublic.length > 0 || hostingNudge.length > 0 ? (
               <YStack gap="$2">
                 <Text
                   fontSize={12}
@@ -319,6 +331,36 @@ export const Discover = () => {
                             month: "short",
                             day: "numeric",
                           })}
+                        </Text>
+                      </YStack>
+                    ))}
+                    {hostingNudge.slice(0, 3).map((e) => (
+                      <YStack
+                        key={`host-${e.coord}:${e.id}`}
+                        width={180}
+                        padding="$3"
+                        gap="$1"
+                        borderRadius={10}
+                        borderWidth={1}
+                        borderColor={palette.border}
+                        backgroundColor={palette.pastelBlue}
+                        cursor="pointer"
+                        pressStyle={{ opacity: 0.8 }}
+                        onPress={() => openEvent(e)}
+                      >
+                        <Text fontSize={11} color={palette.pastelBlueInk} textTransform="uppercase">
+                          Yours — invite?
+                        </Text>
+                        <Text fontSize={14} fontWeight="600" color={palette.ink} numberOfLines={1}>
+                          {e.title}
+                        </Text>
+                        <Text fontSize={12} color={palette.pastelBlueInk}>
+                          {new Date(e.starts * 1000).toLocaleDateString(undefined, {
+                            weekday: "short",
+                            month: "short",
+                            day: "numeric",
+                          })}
+                          {" · thin RSVPs"}
                         </Text>
                       </YStack>
                     ))}
