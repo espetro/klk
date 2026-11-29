@@ -187,6 +187,13 @@ export function createRealm(): Realm {
 
   let relay: KlkRelay | null = null;
   let activeRelayUrl: string | null = null;
+  // multi-relay pool: secondary connections keyed by ws url, established
+  // lazily when a circle living on another server is watched. The primary
+  // connection (above) is always the configured relay; the pool never
+  // replaces it, it only adds. Slice A — infrastructure only; routing
+  // lands in slice B.
+  const pool = new Map<string, KlkRelay>();
+  const poolConnecting = new Map<string, Promise<KlkRelay | null>>();
   const unsubscribers: (() => void)[] = [];
   const watched = new Set<string>();
   // sealed-circle keys: in-memory map backed by sync KV storage so a
@@ -271,6 +278,8 @@ export function createRealm(): Realm {
     unsubscribers.length = 0;
     relay?.close();
     relay = null;
+    for (const r of pool.values()) r.close();
+    pool.clear();
     circleKeys.clear();
     watched.clear();
     $identity.set(null);
@@ -911,6 +920,34 @@ export function createRealm(): Realm {
   function requireRelay(): KlkRelay {
     if (relay === null) throw new Error("not connected");
     return relay;
+  }
+
+  // connect to a secondary relay on demand — shared in-flight promise so
+  // parallel watchers of circles on the same server connect once
+  function poolConnect(url: string): Promise<KlkRelay | null> {
+    if (url === activeRelayUrl && relay !== null) return Promise.resolve(relay);
+    const existing = pool.get(url);
+    if (existing !== undefined) return Promise.resolve(existing);
+    const inflight = poolConnecting.get(url);
+    if (inflight !== undefined) return inflight;
+    const kp = requireIdentity();
+    const attempt = KlkRelay.connect(url, kp.secretKey)
+      .then((r) => {
+        pool.set(url, r);
+        poolConnecting.delete(url);
+        return r;
+      })
+      .catch(() => {
+        poolConnecting.delete(url);
+        return null;
+      });
+    poolConnecting.set(url, attempt);
+    return attempt;
+  }
+
+  // which relay a circle lives on — its recorded home, else primary
+  function relayUrlForCircle(coord: string): string | null {
+    return $circles.get()[coord]?.homeRelay ?? activeRelayUrl;
   }
 
   /**

@@ -10,6 +10,10 @@ export interface Circle {
   members: string[]; // pubkeys
   /** public circles accept anyone; private are invite-only */
   visibility?: "public" | "private";
+  /** the relay this circle lives on — circles can span servers, and the
+   * realm routes reads/writes accordingly. Absent means the primary
+   * connection (the common single-server case). */
+  homeRelay?: string;
   inviteSecret: string;
 }
 

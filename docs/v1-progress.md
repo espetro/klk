@@ -38,8 +38,9 @@ The handoff mechanism across hourly passes. Rules for the pass session:
 - [x] No-auth join flow polish: guest joins event via link, zero friction
 - [ ] Multi-relay config — slice 1 DONE (invite links encode the circle's
   relay, join adopts it into a device override, reload-guarded); still
-  open: simultaneous multi-relay connections, per-circle relay
-  pinning. Profile relay settings row DONE (view/change/clear override)
+  open: simultaneous multi-relay — slice A DONE (pool infrastructure,
+  homeRelay tracking, lazy connect); slice B (read/write routing) next.
+  Profile relay settings row DONE
 - [x] Relay sharding research → `docs/research/relay-sharding.md`
 
 ## Phase 3 — public circles + discovery
@@ -99,6 +100,12 @@ The handoff mechanism across hourly passes. Rules for the pass session:
       app template, zip-upload custom pages) — post-v1, spec only
 
 ## Log
+
+- 2026-11-29 — pass 27: multi-relay slice A. Connection-pool infrastructure
+  (lazy secondary connections keyed by url, shared in-flight promises,
+  closed on disconnect), Circle.homeRelay persisted through the cache,
+  invites record the circle home server on join. Zero behavior change —
+  routing lands in slice B. Core e2e 9/9.
 
 - 2026-11-29 — pass 26: AI drafts no longer wipe form edits (second escalated
   PR #25 review finding). Drafts apply field-by-field via formisch
