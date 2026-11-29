@@ -92,11 +92,13 @@ await assistBox.fill("climbing saturday morning at the usual crag, bring ropes")
 await page.click('button:has-text("Fill the form")');
 log("AI fill requested — waiting for draft");
 // wait until the title input is filled by the draft (up to 45s for LLM)
+// playwright signature: waitForFunction(fn, arg, options) — the second
+// positional is the ARG. Passing options there silently drops the timeout.
 await page.waitForFunction(() => {
   const inputs = document.querySelectorAll("input");
   for (const i of inputs) if (i.value && i.value.length > 2 && !/^\d{4}-/.test(i.value)) return true;
   return false;
-}, { timeout: 45000 });
+}, undefined, { timeout: 60000 });
 await page.waitForTimeout(500);
 await page.screenshot({ path: `${shots}/5-draft-filled.png` });
 const titleVal = await page.locator("input").first().inputValue();
