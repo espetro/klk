@@ -22,6 +22,7 @@ export const CompanionBar = () => {
   const [busy, setBusy] = useState(false);
   const [proposal, setProposal] = useState<{ draft: EventDraft; coord: string } | null>(null);
   const [answer, setAnswer] = useState<string | null>(null);
+  const [listening, setListening] = useState(false);
   const eventsByCircle = useStore($events);
   const rsvps = useStore($rsvps);
 
@@ -66,6 +67,41 @@ export const CompanionBar = () => {
       })
       .catch(() => notify("Assistant unavailable right now"))
       .finally(() => setBusy(false));
+  };
+
+  // voice input — the spec's text/voice surface. Web Speech API where
+  // the platform ships it (chrome/safari); the mic button simply hides
+  // where it doesn't exist rather than promising what isn't there.
+  const speechSupported =
+    typeof window !== "undefined" &&
+    (("webkitSpeechRecognition" in window) as boolean || ("SpeechRecognition" in window) as boolean);
+  const listen = () => {
+    if (!speechSupported || listening) return;
+    const Ctor =
+      (window as unknown as { SpeechRecognition?: unknown }).SpeechRecognition ??
+      (window as unknown as { webkitSpeechRecognition?: unknown }).webkitSpeechRecognition;
+    if (Ctor === undefined) return;
+    const rec = new (Ctor as new () => {
+      lang: string;
+      interimResults: boolean;
+      onresult: ((e: { results: { [i: number]: { [i: number]: { transcript: string } } } }) => void) | null;
+      onend: (() => void) | null;
+      onerror: (() => void) | null;
+      start: () => void;
+    })();
+    rec.lang = navigator.language;
+    rec.interimResults = false;
+    rec.onresult = (e) => {
+      const transcript = e.results[0]?.[0]?.transcript;
+      if (typeof transcript === "string") setText(transcript);
+    };
+    rec.onend = () => setListening(false);
+    rec.onerror = () => {
+      setListening(false);
+      notify("Voice input unavailable — type instead");
+    };
+    setListening(true);
+    rec.start();
   };
 
   const confirm = () => {
@@ -123,6 +159,20 @@ export const CompanionBar = () => {
             accessibilityLabel="companion input"
             onSubmitEditing={ask}
           />
+          {speechSupported ? (
+            <Button
+              size="$3"
+              borderRadius={6}
+              borderWidth={1}
+              borderColor={listening ? palette.ink : palette.border}
+              backgroundColor={listening ? palette.ink : "transparent"}
+              color={listening ? "#FFFFFF" : palette.ink}
+              accessibilityLabel="voice input"
+              onPress={listen}
+            >
+              {listening ? "…" : "Speak"}
+            </Button>
+          ) : null}
           <Button
             size="$3"
             borderRadius={6}
