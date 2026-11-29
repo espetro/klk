@@ -2,9 +2,11 @@ import type { Keypair } from "@klk/proto";
 import type { AiTransport, ChatMessage } from "./transport.ts";
 import { ManagedTransport, OpenAICompatTransport } from "./transport.ts";
 import { customEndpointReady, loadAiSettings } from "./settings.ts";
-import type { EventDraft, RecapEventInput, SuggestionDraft } from "./prompts.ts";
+import type { CompanionEventInput, CompanionTurn, EventDraft, RecapEventInput, SuggestionDraft } from "./prompts.ts";
 import {
+  companionMessages,
   eventDraftMessages,
+  parseCompanionTurn,
   parseEventDraft,
   parseSuggestionDraft,
   recapMessages,
@@ -59,4 +61,12 @@ export async function recapCircle(
   events: RecapEventInput[],
 ): Promise<string> {
   return chat(transport, recapMessages(circleName, events));
+}
+
+export async function companionTurn(
+  transport: AiTransport,
+  text: string,
+  events: CompanionEventInput[],
+): Promise<CompanionTurn | null> {
+  return parseCompanionTurn(await chat(transport, companionMessages(text, events)));
 }

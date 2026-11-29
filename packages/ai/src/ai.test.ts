@@ -93,3 +93,26 @@ describe("settings", () => {
     expect(customEndpointReady({ ...loaded, model: "" })).toBe(false);
   });
 });
+
+describe("parseCompanionTurn", () => {
+  it("parses an answer turn", async () => {
+    const { parseCompanionTurn } = await import("./prompts.ts");
+    const t = parseCompanionTurn('{"kind":"answer","answer":"Nothing this week — want me to draft something?"}');
+    expect(t?.kind).toBe("answer");
+    expect(t?.kind === "answer" ? t.answer : undefined).toContain("Nothing this week");
+  });
+  it("parses a draft turn and drops empties", async () => {
+    const { parseCompanionTurn } = await import("./prompts.ts");
+    const t = parseCompanionTurn(
+      '{"kind":"draft","title":"Dinner","start":"2030-05-01T20:00:00Z","end":null,"location":"downtown","summary":null}',
+    );
+    expect(t?.kind).toBe("draft");
+    expect(t?.kind === "draft" ? t.draft?.title : undefined).toBe("Dinner");
+    expect(t?.kind === "draft" ? t.draft?.location : undefined).toBe("downtown");
+  });
+  it("rejects junk", async () => {
+    const { parseCompanionTurn } = await import("./prompts.ts");
+    expect(parseCompanionTurn("not json")).toBeNull();
+    expect(parseCompanionTurn('{"kind":"draft"}')).toBeNull();
+  });
+});

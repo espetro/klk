@@ -100,6 +100,13 @@ The handoff mechanism across hourly passes. Rules for the pass session:
 
 ## Log
 
+- 2026-11-29 — pass 21: companion understands questions now, not just plans.
+  One router prompt classifies the turn: plan → structured draft
+  (unchanged flow), ask → answer composed from the upcoming-events
+  context the device already holds — never a server-side scan, the
+  moat rule applied to our own agent. Unit tests for the parser;
+  regression green.
+
 - 2026-11-29 — pass 20: guest attendance. Hosts can mark events guests=open —
   anyone with the link RSVPs without joining the circle, even in
   private circles. Read path is a permalink endpoint (GET
