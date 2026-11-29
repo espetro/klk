@@ -411,6 +411,55 @@ export const EventForm = ({
   );
 };
 
+/** Row of initial bubbles for attendees — the social proof strip that
+ * makes an event page feel alive. Color is stable per pubkey. */
+export const Facepile = ({
+  pubkeys,
+  names,
+  max = 8,
+}: {
+  pubkeys: string[];
+  names: (pk: string) => string;
+  max?: number;
+}) => {
+  if (pubkeys.length === 0) return null;
+  const shown = pubkeys.slice(0, max);
+  const extra = pubkeys.length - shown.length;
+  return (
+    <XStack alignItems="center">
+      {shown.map((pk, i) => {
+        const name = names(pk);
+        const initial = (name[0] ?? "?").toUpperCase();
+        let h = 0;
+        for (const c of pk) h = (h * 31 + c.charCodeAt(0)) % 360;
+        return (
+          <YStack
+            key={pk}
+            width={28}
+            height={28}
+            borderRadius={14}
+            backgroundColor={`hsl(${h}, 45%, 42%)` as never}
+            alignItems="center"
+            justifyContent="center"
+            marginLeft={i === 0 ? 0 : -8}
+            borderWidth={2}
+            borderColor="#FFFFFF"
+          >
+            <Text fontSize={12} fontWeight="700" color="#FFFFFF">
+              {initial}
+            </Text>
+          </YStack>
+        );
+      })}
+      {extra > 0 ? (
+        <Text fontSize={12} color={palette.muted} marginLeft="$2">
+          +{extra}
+        </Text>
+      ) : null}
+    </XStack>
+  );
+};
+
 export const RsvpButtons = ({
   current,
   onSelect,
