@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useStore } from "@nanostores/react";
 import { useLocalSearchParams, useParams } from "one";
 import { Button, Image, Text, XStack, YStack } from "tamagui";
@@ -30,7 +30,7 @@ import type { EventFormValues } from "@klk/ui";
 import { assistState } from "../../src/assist.ts";
 import { useUrlFlag } from "../../src/url-state.ts";
 import { $bootState, createAndConnectDevice } from "../../src/boot.ts";
-import { APP_ORIGIN } from "../../src/config.ts";
+import { APP_ORIGIN, RELAY_URL } from "../../src/config.ts";
 import { notify } from "../../src/notify";
 
 const fmt = (ts: number) =>
@@ -57,8 +57,48 @@ export default function EventDetail() {
   const [suggesting, setSuggesting] = useUrlFlag("suggest");
   const [suggestDraft, setSuggestDraft] = useState<Partial<EventFormValues> | undefined>(undefined);
   const [suggestNonce, setSuggestNonce] = useState(0);
+  // guest path: a non-member opening a guests-open event can't read it
+  // over nostr (private-circle reads are member-only, correctly) — the
+  // relay's permalink endpoint serves exactly the events hosts opened
+  const [guestEvent, setGuestEvent] = useState<import("@klk/core").CalendarEvent | null>(null);
+  const [guestRsvpDone, setGuestRsvpDone] = useState(false);
+  useEffect(() => {
+    if (event !== undefined || circle !== undefined) return;
+    const parts = coord.split(":");
+    if (parts.length !== 3) return;
+    const base = RELAY_URL.replace(/^ws/, "http");
+    void fetch(`${base}/api/event/${parts[1]}/${parts[2]}/${encodeURIComponent(eventId)}`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((ev) => {
+        if (ev === null || typeof ev !== "object") return;
+        const tags = (ev as { tags?: string[][] }).tags ?? [];
+        const tag = (n: string) => tags.find((t) => t[0] === n)?.[1];
+        const content = (ev as { content?: string }).content ?? "";
+        const ge: import("@klk/core").CalendarEvent = {
+          id: eventId,
+          coord,
+          pubkey: (ev as { pubkey?: string }).pubkey ?? "",
+          title: tag("title") ?? "",
+          starts: Number(tag("start") ?? 0),
+          summary: content,
+          eventId: (ev as { id?: string }).id ?? "",
+        };
+        const end = tag("end");
+        if (end !== undefined) ge.ends = Number(end);
+        const loc = tag("location");
+        if (loc !== undefined) ge.location = loc;
+        const img = tag("image");
+        if (img !== undefined) ge.image = img;
+        const col = tag("color");
+        if (col !== undefined) ge.color = col;
+        if (tag("guests") === "open") ge.guestsOpen = true;
+        setGuestEvent(ge);
+      })
+      .catch(() => {});
+  }, [event, circle, coord, eventId]);
 
-  if (event === undefined) {
+  const shown = event ?? guestEvent;
+  if (shown === null || shown === undefined) {
     return (
       <YStack paddingTop="$6">
         <EmptyState
@@ -68,6 +108,7 @@ export default function EventDetail() {
       </YStack>
     );
   }
+  const isGuestView = event === undefined;
 
   const mine = rsvps.find((r) => r.pubkey === me?.pubkey);
   const going = rsvps.filter((r) => r.status === "yes").length;
@@ -80,9 +121,9 @@ export default function EventDetail() {
 
   return (
     <YStack gap="$4" paddingTop="$6">
-      {event.image !== undefined ? (
+      {shown.image !== undefined ? (
         <Image
-          source={{ uri: event.image }}
+          source={{ uri: shown.image }}
           width="100%"
           height={180}
           borderRadius={12}
@@ -94,22 +135,22 @@ export default function EventDetail() {
           {circle?.name ?? coord.split(":")[2] ?? ""}
         </Text>
         <Text fontSize={26} fontWeight="700" color={palette.ink} letterSpacing={-0.4}>
-          {event.title}
+          {shown.title}
         </Text>
-        {event.delegatedBy !== undefined ? (
+        {shown.delegatedBy !== undefined ? (
           <Text fontSize={12} color={palette.muted}>
-            agent · via {displayName(event.delegatedBy)}
+            agent · via {displayName(shown.delegatedBy)}
           </Text>
         ) : null}
       </YStack>
       <YStack gap="$1.5">
-        <Text fontSize={15} color={(event.color ?? palette.ink) as never} fontWeight={event.color !== undefined ? "600" : undefined}>
-          {fmt(event.starts)}
-          {event.ends !== undefined ? ` — ${fmt(event.ends)}` : ""}
+        <Text fontSize={15} color={(shown.color ?? palette.ink) as never} fontWeight={shown.color !== undefined ? "600" : undefined}>
+          {fmt(shown.starts)}
+          {shown.ends !== undefined ? ` — ${fmt(shown.ends)}` : ""}
         </Text>
-        {event.location !== undefined ? (
+        {shown.location !== undefined ? (
           <Text fontSize={15} color={palette.muted}>
-            {event.location}
+            {shown.location}
           </Text>
         ) : null}
         <XStack gap="$2" alignItems="center">
@@ -122,7 +163,7 @@ export default function EventDetail() {
           </Text>
         </XStack>
       </YStack>
-      <YStack gap="$2" padding="$3" borderWidth={1} borderColor={(event.color ?? palette.border) as never} borderRadius={10} backgroundColor={palette.surface}>
+      <YStack gap="$2" padding="$3" borderWidth={1} borderColor={(shown.color ?? palette.border) as never} borderRadius={10} backgroundColor={palette.surface}>
         <Text fontSize={13} color={palette.muted}>
           Your RSVP
         </Text>
@@ -139,7 +180,7 @@ export default function EventDetail() {
           <RsvpButtons
             {...(mine !== undefined ? { current: mine.status } : {})}
             onSelect={(s) => {
-              void setRsvp(coord, event.id, s).then(() =>
+              void setRsvp(coord, shown.id, s).then(() =>
                 notify(
                   s === "yes"
                     ? "You're in — see you there"
@@ -157,22 +198,22 @@ export default function EventDetail() {
         )}
       </YStack>
 
-      {event.geo !== undefined ? <EventMap events={[event]} /> : null}
-      {event.summary !== "" ? (
+      {shown.geo !== undefined ? <EventMap events={[shown]} /> : null}
+      {shown.summary !== "" ? (
         <Text fontSize={15} color={palette.ink} lineHeight={22}>
-          {event.summary}
+          {shown.summary}
         </Text>
       ) : null}
       {circle !== undefined ? (
         <ShareActions
           url={inviteLinkFor(circle, APP_ORIGIN)}
-          title={event.title}
-          text={`${event.title} — join the circle to see the plan and RSVP`}
+          title={shown.title}
+          text={`${shown.title} — join the circle to see the plan and RSVP`}
           onCopied={notify}
         />
       ) : null}
 
-      {event.suggestable === true && connected && me !== null && me.pubkey !== event.pubkey ? (
+      {shown.suggestable === true && connected && me !== null && me.pubkey !== shown.pubkey ? (
         suggesting ? (
           <YStack gap="$2">
             <Text fontSize={15} fontWeight="600" color={palette.ink}>
@@ -185,7 +226,7 @@ export default function EventDetail() {
               submitLabel="Draft the change"
               onRun={async (text) => {
                 if (suggestAssist.transport === null) return;
-                const result = await draftSuggestion(suggestAssist.transport, text, event);
+                const result = await draftSuggestion(suggestAssist.transport, text, shown);
                 if (result === null) {
                   throw new Error("Couldn't make sense of that — say what should change");
                 }
@@ -208,17 +249,17 @@ export default function EventDetail() {
               hideSuggestable
               submitLabel="Send suggestion"
               initial={{
-                title: event.title,
-                starts: event.starts,
-                ...(event.ends !== undefined ? { ends: event.ends } : {}),
-                ...(event.location !== undefined ? { location: event.location } : {}),
-                ...(event.geo !== undefined ? { geo: event.geo } : {}),
+                title: shown.title,
+                starts: shown.starts,
+                ...(shown.ends !== undefined ? { ends: shown.ends } : {}),
+                ...(shown.location !== undefined ? { location: shown.location } : {}),
+                ...(shown.geo !== undefined ? { geo: shown.geo } : {}),
                 ...suggestDraft,
               }}
               onSubmit={(v) => {
                 void suggestChange({
                   coord,
-                  eventId: event.id,
+                  eventId: shown.id,
                   title: v.title,
                   starts: v.starts,
                   ...(v.ends !== undefined ? { ends: v.ends } : {}),
@@ -247,7 +288,7 @@ export default function EventDetail() {
         )
       ) : null}
 
-      {me?.pubkey === event.pubkey && suggestions.length > 0 ? (
+      {me?.pubkey === shown.pubkey && suggestions.length > 0 ? (
         <YStack gap="$2" paddingTop="$2">
           <Text fontSize={13} color={palette.muted}>
             Suggestions
@@ -265,11 +306,11 @@ export default function EventDetail() {
             >
               <YStack flex={1} gap={2}>
                 <Text fontSize={14} fontWeight="500" color={palette.ink}>
-                  {s.title ?? event.title}
+                  {s.title ?? shown.title}
                   {s.delegatedBy !== undefined ? " · agent" : ""}
                 </Text>
                 <Text fontSize={12} color={palette.muted}>
-                  {fmt(s.starts ?? event.starts)}
+                  {fmt(s.starts ?? shown.starts)}
                   {s.location !== undefined ? ` · ${s.location}` : ""}
                 </Text>
                 {s.note !== undefined ? (
@@ -284,7 +325,7 @@ export default function EventDetail() {
                 backgroundColor={palette.ink}
                 color="#FFF"
                 onPress={() => {
-                  void applySuggestion(event, s).then(() => notify("Event updated"));
+                  void applySuggestion(shown, s).then(() => notify("Event updated"));
                 }}
               >
                 Apply

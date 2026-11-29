@@ -74,8 +74,11 @@ export interface CalendarEventParams {
   summary?: string;
   sealed?: string; // sealed content blob for sealed circles
   image?: string;
-  color?: string; // accent hue — per-event visual identity // NIP-52 image URL — pin/card thumbnail
+  color?: string; // accent hue — per-event visual identity
+  /** guests=open: anyone with the link may RSVP, no circle membership */
+  guests?: boolean;
   suggestable?: boolean; // members may post 31926 suggestions
+
 }
 
 export function buildCalendarEvent(p: CalendarEventParams): EventTemplate {
@@ -91,6 +94,7 @@ export function buildCalendarEvent(p: CalendarEventParams): EventTemplate {
   if (p.image !== undefined) tags.push(["image", p.image]);
   if (p.color !== undefined) tags.push(["color", p.color]);
   if (p.suggestable === true) tags.push(["suggestable", "1"]);
+  if (p.guests === true) tags.push(["guests", "open"]);
   const content = p.sealed ?? p.summary ?? "";
   return { kind: KIND_CALENDAR_EVENT, created_at: now(), content, tags };
 }

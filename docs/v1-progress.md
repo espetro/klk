@@ -100,6 +100,15 @@ The handoff mechanism across hourly passes. Rules for the pass session:
 
 ## Log
 
+- 2026-11-29 — pass 20: guest attendance. Hosts can mark events guests=open —
+  anyone with the link RSVPs without joining the circle, even in
+  private circles. Read path is a permalink endpoint (GET
+  /api/event/owner/slug/d) that serves exactly the events hosts opened
+  or public circles carry — private members-only events stay invisible
+  (403 proven). Event page falls back to the permalink for non-member
+  viewers; suggestions stay member-only. Core e2e 8/8 including the
+  stranger-RSVP + rejection controls; regression green.
+
 - 2026-11-29 — pass 19: MCP/API act surface first slice. POST
   /api/act/publish accepts signed calendar events + RSVPs through the
   same policy pipeline as the websocket path — the event signature IS

@@ -320,4 +320,57 @@ describe.skipIf(!RUN)("v0 loop over a live relay", () => {
     await strangerRealm.disconnect();
   });
 
+
+  it("guests-open event — stranger RSVPs without joining the circle", async () => {
+    const owner = generateKeypair();
+    const stranger = generateKeypair();
+
+    await connect(owner, { relayUrl: RELAY_URL });
+    const circle = await createCircle("private dinner club", "hosted"); // private!
+    await postEvent({
+      coord: circle.coord,
+      id: "open-e1",
+      title: "spring dinner",
+      starts: Math.floor(Date.now() / 1000) + 3600,
+      guests: true,
+    });
+    await postEvent({
+      coord: circle.coord,
+      id: "closed-e1",
+      title: "members only",
+      starts: Math.floor(Date.now() / 1000) + 7200,
+    });
+    await wait(200);
+    await disconnect();
+
+    // stranger RSVPs to the open event WITHOUT joining — relay accepts
+    const { createRealm } = await import("./realm.ts");
+    const strangerRealm = createRealm();
+    await strangerRealm.connect(stranger, { relayUrl: RELAY_URL });
+    await strangerRealm.setRsvp(circle.coord, "open-e1", "yes");
+    await wait(250);
+
+    // the permalink endpoint serves the open event to anyone
+    const base = RELAY_URL.replace(/^ws/, "http");
+    const ownerHex = circle.coord.split(":")[1];
+    const slug = circle.coord.split(":")[2];
+    const res = await fetch(`${base}/api/event/${ownerHex}/${slug}/open-e1`);
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { tags: string[][] };
+    expect(body.tags.some((t) => t[0] === "title" && t[1] === "spring dinner")).toBe(true);
+
+    // the closed event stays hidden from the permalink endpoint
+    const res2 = await fetch(`${base}/api/event/${ownerHex}/${slug}/closed-e1`);
+    expect(res2.status).toBe(403);
+
+    // and a stranger RSVP to the closed event is rejected relay-side
+    const { buildRSVP, sign, KlkRelay } = await import("@klk/proto");
+    const raw = await KlkRelay.connect(RELAY_URL, stranger.secretKey);
+    const rejected = await raw.publish(
+      sign(buildRSVP({ eventId: "closed-e1", coord: circle.coord, status: "yes" }), stranger.secretKey),
+    );
+    expect(rejected.ok).toBe(false);
+    await strangerRealm.disconnect();
+  });
+
 });

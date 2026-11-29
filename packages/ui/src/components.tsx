@@ -151,6 +151,8 @@ export interface EventFormValues {
   image?: string;
   color?: string;
   suggestable?: boolean;
+  /** open guest attendance — anyone with the link may RSVP */
+  guests?: boolean;
 }
 
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -204,6 +206,7 @@ export const eventFormSchema = v.pipe(
     ),
     color: v.pipe(v.string(), v.transform(emptyToUndef)),
     suggestable: v.boolean(),
+    guests: v.boolean(),
   }),
   v.forward(
     v.check(
@@ -244,6 +247,7 @@ export const EventForm = ({
       image: initial?.image ?? "",
       color: initial?.color ?? "",
       suggestable: initial?.suggestable ?? false,
+      guests: initial?.guests ?? false,
       ...(initial?.geo !== undefined
         ? { geo: [initial.geo[0], initial.geo[1]] as [number, number] }
         : {}),
@@ -440,6 +444,46 @@ export const EventForm = ({
             </YStack>
           );
         }}
+      </FormField>
+      <FormField of={form} path={["guests"]}>
+        {(field) => (
+          <XStack
+            justifyContent="space-between"
+            alignItems="center"
+            borderWidth={1}
+            borderColor={palette.border}
+            borderRadius={8}
+            padding="$3"
+            cursor="pointer"
+            pressStyle={{ opacity: 0.8 }}
+            onPress={() => field.onChange(field.input !== true)}
+          >
+            <YStack gap={2} flex={1}>
+              <Text fontSize={14} fontWeight="500" color={palette.ink}>
+                Open to guests
+              </Text>
+              <Text fontSize={12} color={palette.muted}>
+                Anyone with the link can RSVP — no circle membership needed.
+              </Text>
+            </YStack>
+            <YStack
+              width={20}
+              height={20}
+              borderRadius={4}
+              borderWidth={1}
+              borderColor={field.input === true ? palette.ink : palette.border}
+              backgroundColor={field.input === true ? palette.ink : "transparent"}
+              alignItems="center"
+              justifyContent="center"
+            >
+              {field.input === true ? (
+                <Text fontSize={12} color="#FFF">
+                  ✓
+                </Text>
+              ) : null}
+            </YStack>
+          </XStack>
+        )}
       </FormField>
       <Button
         backgroundColor={palette.ink}
