@@ -25,3 +25,27 @@ export function useUrlFlag(key: string): [boolean, (v: boolean) => void] {
   };
   return [val, set];
 }
+
+const readNumber = (key: string): number | undefined => {
+  if (typeof location === "undefined") return undefined;
+  const raw = new URLSearchParams(location.search).get(key);
+  if (raw === null) return undefined;
+  const n = Number(raw);
+  return Number.isFinite(n) && n > 0 ? n : undefined;
+};
+
+/** Numeric UI state mirrored into `?<key>=<n>` — same agent-drivability
+ * rules as useUrlFlag. `undefined` means the param is absent. */
+export function useUrlNumber(key: string): [number | undefined, (v: number | undefined) => void] {
+  const [val, setVal] = useState(() => readNumber(key));
+  const set = (v: number | undefined) => {
+    setVal(v);
+    if (typeof location !== "undefined" && typeof history !== "undefined") {
+      const u = new URL(location.href);
+      if (v !== undefined) u.searchParams.set(key, String(v));
+      else u.searchParams.delete(key);
+      history.replaceState(null, "", u);
+    }
+  };
+  return [val, set];
+}

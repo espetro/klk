@@ -100,6 +100,11 @@ The handoff mechanism across hourly passes. Rules for the pass session:
 
 ## Log
 
+- 2026-11-29 — pass 15: radius-bound discovery. Public events filter to a
+  radius around the device (?radius=25/50/200, URL-driven per the
+  agent-drivability rule) and sort nearest-first when geo is known.
+  Regression green.
+
 - 2026-11-29 — pass 14: public circles slice 2. The moat rule correctly blocks
   unscoped nostr scans, so discovery is a relay directory endpoint
   (/api/discover) exposing only what owners marked public — plus a read
