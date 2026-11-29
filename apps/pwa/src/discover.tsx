@@ -412,7 +412,21 @@ export const Discover = () => {
                     ))}
                   </XStack>
                 ) : null}
-                {Object.values(publicCircles).map((c) => {
+                {Object.values(publicCircles)
+                  .sort((a, b) => {
+                    // anti-viral ranking (research/recommendation.md):
+                    // soonest real activity first, nothing else — no
+                    // engagement bait, no popularity feedback loops
+                    const soonest = (coord: string) =>
+                      Math.min(
+                        ...(publicEvents[coord] ?? [])
+                          .filter((e) => e.starts * 1000 > Date.now())
+                          .map((e) => e.starts),
+                        Infinity as number,
+                      );
+                    return soonest(a.coord) - soonest(b.coord);
+                  })
+                  .map((c) => {
                   const radius = radiusKm ?? 50;
                   const upcoming = (publicEvents[c.coord] ?? [])
                     .filter((e) => e.starts * 1000 > Date.now() - 86400000)
