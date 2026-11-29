@@ -80,9 +80,12 @@ The handoff mechanism across hourly passes. Rules for the pass session:
 - [ ] P0 event page hierarchy: sticky RSVP, image-first layout, attendee faces
 - [ ] P0 per-event visual identity (accent color from palette/cover)
 - [ ] Anonymous radius-bound discovery surface + per-event anonymous-attendance flag
-- [ ] Agent Companion research: ACP-style on-device (MLKit/Foundation Models)
-      vs relay-mediated harness — adversarial analysis → docs/research/
-- [ ] MCP/API surface spec: free limited vs paid broad, hard no-bulk rule
+- [x] Agent Companion adversarial research →
+      `docs/research/agent-companion-integration.md` (hybrid router:
+      on-device drafting, relay frontier reasoning, proactive surface first)
+- [x] MCP/API surface spec → `docs/research/mcp-api-surface.md`
+      (act-not-read monetization, insights scoped to ownership, hard
+      no-bulk lines enumerated)
 - [ ] Business accounts exploration (analytics surface, own-node attestation,
       app template, zip-upload custom pages) — post-v1, spec only
 

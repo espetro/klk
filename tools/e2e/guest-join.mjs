@@ -56,6 +56,9 @@ let inviteUrl = null;
   await page.locator('input[type="datetime-local"]').first().fill("2026-12-04T18:00");
   await page.click('button:has-text("Post event")', { timeout: 8000 });
   await page.waitForTimeout(2500);
+  // confirmation screen — back to the circle for the assertion
+  await page.click('button:has-text("Back to the circle")').catch(() => {});
+  await page.waitForTimeout(2000);
   if (!(await page.textContent("body")).includes("Friday beers")) fail("event never appeared");
   log("user A: circle + event created");
   // extract coord + invite secret from the cache, build the invite link

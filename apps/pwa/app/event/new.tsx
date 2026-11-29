@@ -2,12 +2,14 @@ import { useState } from "react";
 import { useStore } from "@nanostores/react";
 import { useParams, useRouter } from "one";
 import { Button, Text, YStack } from "tamagui";
+import { inviteLinkFor } from "@klk/core";
 import { draftEvent } from "@klk/ai";
 import { $circles, $connected, $identity, postEvent } from "@klk/core";
-import { AiAssistBox, EventForm, palette } from "@klk/ui";
+import { AiAssistBox, EventForm, ShareActions, palette } from "@klk/ui";
 import type { EventFormValues } from "@klk/ui";
 import { assistState } from "../../src/assist.ts";
 import { createAndConnect } from "../../src/boot.ts";
+import { APP_ORIGIN } from "../../src/config.ts";
 import { notify } from "../../src/notify";
 
 export default function NewEvent() {
@@ -21,9 +23,56 @@ export default function NewEvent() {
   // a landed draft re-keys the form so its fields pick up the new values
   const [draft, setDraft] = useState<Partial<EventFormValues>>({});
   const [draftNonce, setDraftNonce] = useState(0);
+  // the confirmation moment — posting is the emotional peak of the host
+  // flow, so it gets a screen with the invite CTA instead of a silent
+  // navigation back (luma-design-references §what-makes-luma).
+  const [posted, setPosted] = useState(false);
 
   const tier = circle?.tier ?? "hosted";
   const assist = assistState(me, coord, tier);
+
+  if (posted) {
+    return (
+      <YStack flex={1} justifyContent="center" alignItems="center" gap="$4" paddingVertical="$8">
+        <YStack
+          width={56}
+          height={56}
+          borderRadius={28}
+          backgroundColor="#346538"
+          alignItems="center"
+          justifyContent="center"
+        >
+          <Text fontSize={28} color="#FFFFFF">
+            ✓
+          </Text>
+        </YStack>
+        <Text fontSize={22} fontWeight="700" color={palette.ink}>
+          Event posted
+        </Text>
+        <Text fontSize={14} color={palette.muted} textAlign="center" maxWidth={300}>
+          It's live in the circle — now bring the people.
+        </Text>
+        {circle !== undefined ? (
+          <ShareActions
+            url={inviteLinkFor(circle, APP_ORIGIN)}
+            title="Invite to the circle"
+            text="Join the circle to see the event and RSVP"
+            onCopied={notify}
+          />
+        ) : null}
+        <Button
+          borderWidth={1}
+          borderColor={palette.border}
+          color={palette.ink}
+          borderRadius={6}
+          marginTop="$2"
+          onPress={() => router.back()}
+        >
+          Back to the circle
+        </Button>
+      </YStack>
+    );
+  }
 
   return (
     <YStack gap="$5" paddingTop="$6">
@@ -68,10 +117,7 @@ export default function NewEvent() {
             submitLabel="Post event"
             onSubmit={(v) => {
               postEvent({ coord, ...v })
-                .then(() => {
-                  notify("Event posted");
-                  router.back();
-                })
+                .then(() => setPosted(true))
                 .catch((e: unknown) => setErr(e instanceof Error ? e.message : String(e)));
             }}
           />

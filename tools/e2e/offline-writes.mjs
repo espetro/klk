@@ -106,6 +106,9 @@ log("relay killed, pid", killed);
   await dt.fill("2026-12-05T10:00");
   await page.click('button:has-text("Post event")', { timeout: 8000 });
   await page.waitForTimeout(2500);
+  // confirmation screen — back to the circle for the assertion
+  await page.click('button:has-text("Back to the circle")').catch(() => {});
+  await page.waitForTimeout(2000);
   await page.screenshot({ path: "/tmp/klk-uitest/outbox-posted.png" });
   const b = await page.textContent("body");
   if (!b.includes("Offline bouldering")) {
