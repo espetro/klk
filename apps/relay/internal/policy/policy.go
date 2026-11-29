@@ -172,9 +172,15 @@ func CheckRequest(ctx context.Context, filter nostr.Filter, st Store) (reject bo
 	}
 
 	for _, ref := range RequestCircles(filter) {
-		if !IsMember(ctx, st, ref, authed) && !readScopeCovers(ctx, st, authed, ref, CapRead) {
-			return true, "restricted: not a member of that circle"
+		if IsMember(ctx, st, ref, authed) || readScopeCovers(ctx, st, authed, ref, CapRead) {
+			continue
 		}
+		// public circles are world-readable — that's what public means;
+		// the moat protects private data, not data owners marked public
+		if def, ok := st.CircleDef(ctx, ref); ok && IsPublicCircle(def) {
+			continue
+		}
+		return true, "restricted: not a member of that circle"
 	}
 
 	if !requestTouchesCircle(filter) {

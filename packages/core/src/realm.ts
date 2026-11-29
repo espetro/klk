@@ -119,6 +119,8 @@ export interface Realm {
   $rsvps: MapStore<Record<string, RSVP[]>>;
   $suggestions: MapStore<Record<string, Suggestion[]>>;
   $profiles: MapStore<Record<string, Profile>>;
+  $publicCircles: MapStore<Record<string, Circle>>;
+  $publicEvents: MapStore<Record<string, CalendarEvent[]>>;
   $contacts: WritableAtom<string[]>;
   $connected: WritableAtom<boolean>;
   connect(identity: Keypair | null, opts: ClientOptions): Promise<void>;
@@ -127,6 +129,8 @@ export interface Realm {
   inviteLinkFor(circle: Circle, baseUrl: string): string;
   joinCircle(fragment: string): Promise<Circle>;
   discoverCircles(): Promise<void>;
+  refreshPublicCircles(): Promise<void>;
+  joinPublicCircle(coord: string): Promise<Circle>;
   postEvent(input: NewEventInput): Promise<CalendarEvent>;
   setRsvp(coord: string, eventId: string, status: RSVP["status"]): Promise<void>;
   suggestChange(input: SuggestChangeInput): Promise<void>;
@@ -150,6 +154,10 @@ export function createRealm(): Realm {
   // the UI renders instantly and stays readable when the relay is down.
   // Write-through is debounced — replaceable events pour in during sync.
   const $circles = map<Record<string, Circle>>(cacheRead("circles") ?? {});
+  // public circles discovered on the relay that the user hasn't joined —
+  // discovery surface, kept separate so they never masquerade as memberships
+  const $publicCircles = map<Record<string, Circle>>({});
+  const $publicEvents = map<Record<string, CalendarEvent[]>>({});
   const $events = map<Record<string, CalendarEvent[]>>(cacheRead("events") ?? {});
   const $rsvps = map<Record<string, RSVP[]>>(cacheRead("rsvps") ?? {});
   const $suggestions = map<Record<string, Suggestion[]>>(cacheRead("suggestions") ?? {});
@@ -252,6 +260,7 @@ export function createRealm(): Realm {
       void fetchProfiles([kp.pubkey]).catch(() => {});
       void restoreContacts().catch(() => {});
       void discoverCircles().catch(() => {});
+      void refreshPublicCircles().catch(() => {});
     }
   }
 
@@ -502,6 +511,91 @@ export function createRealm(): Realm {
    * deep link): REQ my own 31950 defs + 31951 claims, then watchCircle
    * each. The relay admits this filter because it's scoped to my pubkey.
    */
+
+  async function refreshPublicCircles(): Promise<void> {
+    const r = requireRelay();
+    // public circles are listed by the relay's directory endpoint —
+    // unscoped nostr scans are (correctly) blocked by the moat rule, and
+    // the directory only ever exposes data owners explicitly marked public
+    const base = (activeRelayUrl ?? "").replace(/^ws/, "http");
+    const res = await fetch(`${base}/api/discover`);
+    if (!res.ok) throw new Error(`discover: ${res.status}`);
+    const entries = (await res.json()) as {
+      coord: string;
+      owner: string;
+      slug: string;
+      name: string;
+      tier: "hosted" | "sealed";
+    }[];
+    const mine = $circles.get();
+    const found: Record<string, Circle> = {};
+    const coords: string[] = [];
+    for (const entry of entries) {
+      const coord = entry.coord;
+      if (mine[coord] !== undefined) continue; // already a member — no discovery entry
+      found[coord] = {
+        coord,
+        slug: entry.slug,
+        owner: entry.owner,
+        name: entry.name,
+        tier: entry.tier,
+        members: [],
+        visibility: "public",
+        inviteSecret: "",
+      };
+      coords.push(coord);
+    }
+    $publicCircles.set(found);
+    if (coords.length === 0) {
+      $publicEvents.set({});
+      return;
+    }
+    const evs = await r.query([{ kinds: [KIND_CALENDAR_EVENT], "#a": coords }]);
+    const byCoord: Record<string, CalendarEvent[]> = {};
+    for (const ev of evs) {
+      const coord = ev.tags.find((t) => t[0] === "a")?.[1] ?? "";
+      if (coord === "" || mine[coord] !== undefined) continue;
+      const cal = toCalendarEvent(ev, coord);
+      byCoord[coord] = [...(byCoord[coord] ?? []).filter((e) => e.id !== cal.id), cal];
+    }
+    for (const coord of Object.keys(byCoord)) {
+      byCoord[coord]!.sort((a, b) => a.starts - b.starts);
+    }
+    $publicEvents.set(byCoord);
+  }
+
+  async function joinPublicCircle(coord: string): Promise<Circle> {
+    requireIdentity();
+    const r = requireRelay();
+    const existing = $circles.get()[coord];
+    if (existing !== undefined) return existing;
+    let circle = $publicCircles.get()[coord];
+    if (circle === undefined) {
+      // not in the discovery cache (deep link or stale) — fetch the def
+      const owner = coord.split(":")[1] ?? "";
+      const slug = coord.split(":")[2] ?? "";
+      const defs = await r.query([{ kinds: [KIND_CIRCLE], "#d": [slug], authors: [owner] }]);
+      if (defs.length === 0) throw new Error("circle not found on this relay");
+      const ev = defs.sort((a, b) => b.created_at - a.created_at)[0]!;
+      const inv = ev.tags.find((t) => t[0] === "invite")?.[1] ?? "";
+      const vis = ev.tags.find((t) => t[0] === "visibility")?.[1];
+      if (vis !== "public") throw new Error("that circle is invite-only — use its invite link");
+      circle = circleFromDef(coord, ev.pubkey, ev.content, inv, "public");
+    }
+    const res = await r.publish(buildMemberClaim({ coord, invite: "" }));
+    if (!res.ok) throw new Error(`join circle: ${res.reason}`);
+    $circles.setKey(coord, circle);
+    // no longer a discovery candidate
+    const rest = { ...$publicCircles.get() };
+    delete rest[coord];
+    $publicCircles.set(rest);
+    const restEvs = { ...$publicEvents.get() };
+    delete restEvs[coord];
+    $publicEvents.set(restEvs);
+    watchCircle($circles.get()[coord]!);
+    return $circles.get()[coord]!;
+  }
+
   async function discoverCircles(): Promise<void> {
     const kp = requireIdentity();
     const r = requireRelay();
@@ -865,6 +959,10 @@ export function createRealm(): Realm {
     inviteLinkFor,
     joinCircle,
     discoverCircles,
+    refreshPublicCircles,
+    joinPublicCircle,
+    $publicCircles,
+    $publicEvents,
     postEvent,
     setRsvp,
     suggestChange,

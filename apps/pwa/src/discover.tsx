@@ -6,8 +6,9 @@ import { useStore } from "@nanostores/react";
 import { useRouter } from "one";
 import { Platform } from "react-native";
 import { Button, ScrollView, Text, XStack, YStack } from "tamagui";
-import { $circles, $events, $identity, $rsvps, circleColor } from "@klk/core";
+import { $circles, $events, $identity, $publicCircles, $publicEvents, $rsvps, circleColor, joinPublicCircle } from "@klk/core";
 import { createAndConnect } from "./boot.ts";
+import { notify } from "./notify";
 import type { CalendarEvent } from "@klk/core";
 import { DiscoveryMap, EmptyState, EventCard, RangeCalendar, dayKey, palette } from "@klk/ui";
 import type { DayRange, DiscoveryPin } from "@klk/ui";
@@ -18,6 +19,8 @@ const isWeb = Platform.OS === "web";
 
 export const Discover = () => {
   const circles = useStore($circles);
+  const publicCircles = useStore($publicCircles);
+  const publicEvents = useStore($publicEvents);
   const eventsByCircle = useStore($events);
   const rsvps = useStore($rsvps);
   const identity = useStore($identity);
@@ -267,6 +270,87 @@ export const Discover = () => {
                 />
               ))
             )}
+            {Object.keys(publicCircles).length > 0 ? (
+              <YStack gap="$2" paddingTop="$3">
+                <Text
+                  fontSize={12}
+                  color={palette.muted}
+                  textTransform="uppercase"
+                  letterSpacing={0.6}
+                >
+                  Open circles on this server
+                </Text>
+                {Object.values(publicCircles).map((c) => {
+                  const upcoming = (publicEvents[c.coord] ?? []).filter(
+                    (e) => e.starts * 1000 > Date.now() - 86400000,
+                  );
+                  return (
+                    <YStack
+                      key={c.coord}
+                      gap="$2"
+                      padding="$3"
+                      borderRadius={10}
+                      borderWidth={1}
+                      borderColor={palette.border}
+                      backgroundColor={palette.canvas}
+                    >
+                      <XStack justifyContent="space-between" alignItems="center">
+                        <XStack gap="$2" alignItems="center" flex={1}>
+                          <YStack
+                            width={10}
+                            height={10}
+                            borderRadius={5}
+                            backgroundColor={circleColor(c.coord)}
+                          />
+                          <Text fontSize={15} fontWeight="600" color={palette.ink} flex={1}>
+                            {c.name || c.slug}
+                          </Text>
+                        </XStack>
+                        <Button
+                          size="$2"
+                          borderRadius={6}
+                          accessibilityLabel={`join ${c.name || c.slug}`}
+                          backgroundColor={palette.ink}
+                          color="#FFFFFF"
+                          onPress={() => {
+                            void joinPublicCircle(c.coord)
+                              .then(() => notify(`Joined ${c.name || c.slug}`))
+                              .catch(() => notify("Couldn't join right now"));
+                          }}
+                        >
+                          Join
+                        </Button>
+                      </XStack>
+                      {upcoming.slice(0, 3).map((e) => (
+                        <XStack
+                          key={`${e.coord}:${e.id}`}
+                          gap="$2"
+                          alignItems="center"
+                          cursor="pointer"
+                          pressStyle={{ opacity: 0.7 }}
+                          onPress={() => openEvent(e)}
+                        >
+                          <Text fontSize={13} color={palette.ink} flex={1}>
+                            {e.title}
+                          </Text>
+                          <Text fontSize={12} color={palette.muted}>
+                            {new Date(e.starts * 1000).toLocaleDateString(undefined, {
+                              month: "short",
+                              day: "numeric",
+                            })}
+                          </Text>
+                        </XStack>
+                      ))}
+                      {upcoming.length === 0 ? (
+                        <Text fontSize={12} color={palette.muted}>
+                          No upcoming events yet
+                        </Text>
+                      ) : null}
+                    </YStack>
+                  );
+                })}
+              </YStack>
+            ) : null}
           </YStack>
         </ScrollView>
       </YStack>
