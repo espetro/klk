@@ -7,8 +7,8 @@ import { useState } from "react";
 import { useStore } from "@nanostores/react";
 import { useRouter } from "one";
 import { Button, Input, Spinner, Text, XStack, YStack } from "tamagui";
-import { $circles, $identity } from "@klk/core";
-import { draftEvent } from "@klk/ai";
+import { $circles, $events, $identity, $rsvps } from "@klk/core";
+import { companionTurn } from "@klk/ai";
 import type { EventDraft } from "@klk/ai";
 import { assistState } from "./assist.ts";
 import { palette } from "@klk/ui";
@@ -21,6 +21,9 @@ export const CompanionBar = () => {
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [proposal, setProposal] = useState<{ draft: EventDraft; coord: string } | null>(null);
+  const [answer, setAnswer] = useState<string | null>(null);
+  const eventsByCircle = useStore($events);
+  const rsvps = useStore($rsvps);
 
   // hosted circles are the only ones the managed assistant can serve;
   // sealed circles are custom-endpoint only, handled inside assistState
@@ -33,13 +36,33 @@ export const CompanionBar = () => {
   const ask = () => {
     if (text.trim() === "" || busy) return;
     setBusy(true);
-    void draftEvent(assist.transport!, text.trim())
-      .then((draft) => {
-        if (draft === null) {
+    // context the realm already holds — the companion answers from what
+    // the device legitimately has, never a server-side scan
+    const nowSec = Math.floor(Date.now() / 1000);
+    const ctx = Object.entries(eventsByCircle).flatMap(([coord, evs]) =>
+      evs
+        .filter((e) => e.starts > nowSec - 86400)
+        .map((e) => ({
+          title: e.title,
+          starts: e.starts,
+          ...(e.location !== undefined ? { location: e.location } : {}),
+          circleName: circles[coord]?.name ?? circles[coord]?.slug ?? "circle",
+          going: rsvps[`${coord}:${e.id}`]?.filter((r) => r.status === "yes").length ?? 0,
+        })),
+    );
+    void companionTurn(assist.transport!, text.trim(), ctx)
+      .then((turn) => {
+        if (turn === null) {
           notify("Couldn't make sense of that — try naming a what and a when");
           return;
         }
-        setProposal({ draft, coord: target.coord });
+        if (turn.kind === "answer" && turn.answer !== undefined) {
+          setAnswer(turn.answer);
+          return;
+        }
+        if (turn.kind === "draft" && turn.draft !== undefined) {
+          setProposal({ draft: turn.draft, coord: target.coord });
+        }
       })
       .catch(() => notify("Assistant unavailable right now"))
       .finally(() => setBusy(false));
@@ -69,13 +92,32 @@ export const CompanionBar = () => {
       <Text fontSize={12} color={palette.muted} textTransform="uppercase" letterSpacing={0.6}>
         Tell your companion
       </Text>
-      {proposal === null ? (
+      {answer !== null ? (
+        <YStack gap="$2">
+          <Text fontSize={14} color={palette.ink} lineHeight={20}>
+            {answer}
+          </Text>
+          <XStack gap="$2">
+            <Button
+              size="$2"
+              chromeless
+              color={palette.muted}
+              onPress={() => {
+                setAnswer(null);
+                setText("");
+              }}
+            >
+              Dismiss
+            </Button>
+          </XStack>
+        </YStack>
+      ) : proposal === null ? (
         <XStack gap="$2" alignItems="center">
           <Input
             flex={1}
             value={text}
             onChangeText={setText}
-            placeholder="Dinner with the crew Friday at 8, downtown…"
+            placeholder="Plan something, or ask what’s on…"
             borderColor={palette.border}
             backgroundColor={palette.surface}
             accessibilityLabel="companion input"

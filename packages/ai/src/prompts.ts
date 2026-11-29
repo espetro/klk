@@ -173,3 +173,63 @@ export function recapMessages(circleName: string, events: RecapEventInput[]): Ch
     },
   ];
 }
+
+// Companion turn — one router prompt for the conversational surface:
+// either the user states a plan (draft it) or asks about what's
+// happening (answer from the context we already hold client-side —
+// spec §2: no new read path, the moat rule applied to the agent too).
+export interface CompanionTurn {
+  kind: "draft" | "answer";
+  draft?: EventDraft;
+  answer?: string;
+}
+
+export interface CompanionEventInput {
+  title: string;
+  starts: number;
+  location?: string;
+  circleName: string;
+  going: number;
+}
+
+export function companionMessages(
+  text: string,
+  events: CompanionEventInput[],
+  now: Date = new Date(),
+): ChatMessage[] {
+  return [
+    {
+      role: "system",
+      content: `You are the companion inside a group-events app. The user either tells you something they want to plan, or asks about what is happening. Reply with ONLY a JSON object, no markdown fences, no commentary.
+If they are planning something: {"kind":"draft","title":string,"start":"ISO-8601 or null","end":"ISO-8601 or null","location":"string or null","summary":"string or null"} — resolve relative dates against the current time; title short and concrete.
+If they are asking a question or chatting: {"kind":"answer","answer":string} — answer from the upcoming-events context below, one or two casual sentences, no exclamation marks. If the context doesn't cover it, say what you CAN see instead of apologizing.`,
+    },
+    {
+      role: "user",
+      content: `Now: ${now.toISOString()}
+Upcoming events across the user's circles: ${JSON.stringify(
+        events.slice(0, 20).map((e) => ({
+          ...e,
+          starts: new Date(e.starts * 1000).toISOString(),
+        })),
+      )}
+User says: ${text}`,
+    },
+  ];
+}
+
+export function parseCompanionTurn(content: string): CompanionTurn | null {
+  const raw = extractJson(content);
+  if (raw === null || typeof raw !== "object") return null;
+  const o = raw as Record<string, unknown>;
+  if (o.kind === "answer") {
+    const answer = str(o.answer);
+    return answer !== undefined ? { kind: "answer", answer } : null;
+  }
+  if (o.kind === "draft") {
+    const draft = parseFields(o);
+    if (draft.title === undefined && draft.starts === undefined) return null;
+    return { kind: "draft", draft };
+  }
+  return null;
+}
