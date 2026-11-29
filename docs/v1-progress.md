@@ -75,8 +75,11 @@ The handoff mechanism across hourly passes. Rules for the pass session:
 ## New scope 2026-11-29 (user-directed)
 
 - [x] Design references distilled → `docs/research/luma-design-references.md`
-- [ ] E2E videos recorded (golden/guest-join/offline-writes)
-- [ ] P0 event confirmation moment (success screen + invite CTA)
+- [x] E2E videos recorded (golden/guest-join/offline-writes, playwright
+      recordVideo, concatenated per flow)
+- [x] P0 event confirmation moment (success screen + invite CTA) —
+      merged, E2E green (note: swept into the research-docs commit,
+      sloppy hygiene, not a pattern to repeat)
 - [ ] P0 event page hierarchy: sticky RSVP, image-first layout, attendee faces
 - [ ] P0 per-event visual identity (accent color from palette/cover)
 - [ ] Anonymous radius-bound discovery surface + per-event anonymous-attendance flag
