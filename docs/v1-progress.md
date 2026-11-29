@@ -53,7 +53,9 @@ The handoff mechanism across hourly passes. Rules for the pass session:
 
 - [x] ACP vs in-app harness evaluation → `docs/research/agent-companion.md`
 - [ ] In-app harness (builds on shipped AI integration)
-- [ ] Member-facing agent activity view (deferred from v0 spec §5)
+- [x] Member-facing agent activity view — per-circle section listing
+  what agents did (posted/RSVPed/suggested) attributed to their
+  delegator, URL-flag driven (?agentlog=1)
 
 ## Phase 5 — OTP email auth (only if crypto identity insufficient)
 
@@ -97,6 +99,10 @@ The handoff mechanism across hourly passes. Rules for the pass session:
       app template, zip-upload custom pages) — post-v1, spec only
 
 ## Log
+
+- 2026-11-29 — pass 12: agent activity view. Data path was already proven
+  by core e2e (delegation ingest, 6/6 green); UI renders only when
+  agent actions exist. Guest-join browser regression green.
 
 - 2026-11-29 — pass 11: event page hierarchy (RSVP card above the fold,
   facepile, cover-first) + per-event accent identity end to end.

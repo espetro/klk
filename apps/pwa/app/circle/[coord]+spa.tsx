@@ -18,6 +18,7 @@ import {
 import { recapCircle } from "@klk/ai";
 import { Badge, EmptyState, EventCard, EventMap, RecapCard, ShareActions, palette } from "@klk/ui";
 import { AgentPanel } from "../../src/agent-panel.tsx";
+import { AgentActivity } from "../../src/agent-activity.tsx";
 import { assistState } from "../../src/assist.ts";
 import { $bootState } from "../../src/boot.ts";
 import { API_ORIGIN, APP_ORIGIN } from "../../src/config.ts";
@@ -192,6 +193,7 @@ export default function CircleDetail() {
       />
 
       {me !== null ? <AgentPanel coord={coord} tier={circle.tier} connected={connected} /> : null}
+      <AgentActivity coord={coord} />
 
       <XStack justifyContent="space-between" alignItems="baseline">
         <Text fontSize={17} fontWeight="600" color={palette.ink}>
