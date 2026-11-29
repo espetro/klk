@@ -100,6 +100,14 @@ The handoff mechanism across hourly passes. Rules for the pass session:
 
 ## Log
 
+- 2026-11-29 — pass 25: relay re-validates read access at delivery time, not
+  just subscription setup (khatru PreventBroadcast hook) — a revoked
+  agent stops receiving events on its already-open subscription
+  immediately. This closes the security finding escalated from the PR #25
+  review. CanRead policy helper unifies member/public/read-scope logic.
+  Gotcha: replaceable-event ties on same-second created_at keep the
+  stale version — revocations must be strictly newer. Core e2e 10/10.
+
 - 2026-11-29 — ledger sync: public circles, friends, in-app harness all
   shipped in passes 13-24; checkmarks caught up. Remaining open items
   need no user decision: simultaneous multi-relay (big), theme polish
