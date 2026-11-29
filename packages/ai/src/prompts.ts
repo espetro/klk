@@ -179,9 +179,12 @@ export function recapMessages(circleName: string, events: RecapEventInput[]): Ch
 // happening (answer from the context we already hold client-side —
 // spec §2: no new read path, the moat rule applied to the agent too).
 export interface CompanionTurn {
-  kind: "draft" | "answer";
+  kind: "draft" | "answer" | "rsvp";
   draft?: EventDraft;
   answer?: string;
+  /** RSVP intent: which context event (index) and what status */
+  eventIndex?: number;
+  status?: "yes" | "no" | "maybe";
 }
 
 export interface CompanionEventInput {
@@ -230,6 +233,12 @@ export function parseCompanionTurn(content: string): CompanionTurn | null {
     const draft = parseFields(o);
     if (draft.title === undefined && draft.starts === undefined) return null;
     return { kind: "draft", draft };
+  }
+  if (o.kind === "rsvp") {
+    const idx = typeof o.eventIndex === "number" ? o.eventIndex : -1;
+    const st = o.status;
+    if (idx < 0 || (st !== "yes" && st !== "no" && st !== "maybe")) return null;
+    return { kind: "rsvp", eventIndex: idx, status: st };
   }
   return null;
 }

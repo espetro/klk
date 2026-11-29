@@ -7,7 +7,7 @@ import { useState } from "react";
 import { useStore } from "@nanostores/react";
 import { useRouter } from "one";
 import { Button, Input, Spinner, Text, XStack, YStack } from "tamagui";
-import { $circles, $events, $identity, $rsvps } from "@klk/core";
+import { $circles, $events, $identity, $rsvps, setRsvp } from "@klk/core";
 import { companionTurn } from "@klk/ai";
 import type { EventDraft } from "@klk/ai";
 import { assistState } from "./assist.ts";
@@ -23,6 +23,12 @@ export const CompanionBar = () => {
   const [proposal, setProposal] = useState<{ draft: EventDraft; coord: string } | null>(null);
   const [answer, setAnswer] = useState<string | null>(null);
   const [listening, setListening] = useState(false);
+  const [rsvpProposal, setRsvpProposal] = useState<{
+    coord: string;
+    eventId: string;
+    title: string;
+    status: "yes" | "no" | "maybe";
+  } | null>(null);
   const eventsByCircle = useStore($events);
   const rsvps = useStore($rsvps);
 
@@ -40,16 +46,20 @@ export const CompanionBar = () => {
     // context the realm already holds — the companion answers from what
     // the device legitimately has, never a server-side scan
     const nowSec = Math.floor(Date.now() / 1000);
+    const refs: { coord: string; eventId: string; title: string }[] = [];
     const ctx = Object.entries(eventsByCircle).flatMap(([coord, evs]) =>
       evs
         .filter((e) => e.starts > nowSec - 86400)
-        .map((e) => ({
-          title: e.title,
-          starts: e.starts,
-          ...(e.location !== undefined ? { location: e.location } : {}),
-          circleName: circles[coord]?.name ?? circles[coord]?.slug ?? "circle",
-          going: rsvps[`${coord}:${e.id}`]?.filter((r) => r.status === "yes").length ?? 0,
-        })),
+        .map((e) => {
+          refs.push({ coord, eventId: e.id, title: e.title });
+          return {
+            title: e.title,
+            starts: e.starts,
+            ...(e.location !== undefined ? { location: e.location } : {}),
+            circleName: circles[coord]?.name ?? circles[coord]?.slug ?? "circle",
+            going: rsvps[`${coord}:${e.id}`]?.filter((r) => r.status === "yes").length ?? 0,
+          };
+        }),
     );
     void companionTurn(assist.transport!, text.trim(), ctx)
       .then((turn) => {
@@ -63,6 +73,15 @@ export const CompanionBar = () => {
         }
         if (turn.kind === "draft" && turn.draft !== undefined) {
           setProposal({ draft: turn.draft, coord: target.coord });
+          return;
+        }
+        if (turn.kind === "rsvp" && turn.eventIndex !== undefined && turn.status !== undefined) {
+          const targetRef = refs[turn.eventIndex];
+          if (targetRef !== undefined) {
+            setRsvpProposal({ ...targetRef, status: turn.status });
+          } else {
+            notify("Couldn't tell which event you meant — open it and RSVP directly");
+          }
         }
       })
       .catch(() => notify("Assistant unavailable right now"))
@@ -128,7 +147,44 @@ export const CompanionBar = () => {
       <Text fontSize={12} color={palette.muted} textTransform="uppercase" letterSpacing={0.6}>
         Tell your companion
       </Text>
-      {answer !== null ? (
+      {rsvpProposal !== null ? (
+        <YStack gap="$2">
+          <Text fontSize={14} color={palette.ink} lineHeight={20}>
+            Mark you as <Text fontWeight="700">{rsvpProposal.status}</Text> for{" "}
+            <Text fontWeight="700">{rsvpProposal.title}</Text>?
+          </Text>
+          <XStack gap="$2">
+            <Button
+              flex={1}
+              size="$3"
+              borderRadius={6}
+              backgroundColor={palette.ink}
+              color="#FFFFFF"
+              accessibilityLabel="confirm rsvp"
+              onPress={() => {
+                const p = rsvpProposal;
+                setRsvpProposal(null);
+                setText("");
+                void setRsvp(p.coord, p.eventId, p.status)
+                  .then(() => notify(p.status === "yes" ? "You're in" : "RSVP saved"))
+                  .catch(() => notify("Couldn't save the RSVP right now"));
+              }}
+            >
+              Confirm
+            </Button>
+            <Button
+              size="$3"
+              borderRadius={6}
+              borderWidth={1}
+              borderColor={palette.border}
+              color={palette.ink}
+              onPress={() => setRsvpProposal(null)}
+            >
+              Cancel
+            </Button>
+          </XStack>
+        </YStack>
+      ) : answer !== null ? (
         <YStack gap="$2">
           <Text fontSize={14} color={palette.ink} lineHeight={20}>
             {answer}

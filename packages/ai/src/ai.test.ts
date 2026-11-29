@@ -116,3 +116,17 @@ describe("parseCompanionTurn", () => {
     expect(parseCompanionTurn('{"kind":"draft"}')).toBeNull();
   });
 });
+
+describe("parseCompanionTurn rsvp", () => {
+  it("parses an rsvp turn", async () => {
+    const { parseCompanionTurn } = await import("./prompts.ts");
+    const t = parseCompanionTurn('{"kind":"rsvp","eventIndex":2,"status":"yes"}');
+    expect(t?.kind).toBe("rsvp");
+    expect(t?.eventIndex).toBe(2);
+    expect(t?.status).toBe("yes");
+  });
+  it("rejects bad status", async () => {
+    const { parseCompanionTurn } = await import("./prompts.ts");
+    expect(parseCompanionTurn('{"kind":"rsvp","eventIndex":0,"status":"definitely"}')).toBeNull();
+  });
+});
