@@ -342,10 +342,19 @@ export function createRealm(): Realm {
 
   async function joinCircle(fragment: string): Promise<Circle> {
     const kp = requireIdentity();
-    const r = requireRelay();
     const payload = decodeInvite(fragment);
 
     if (payload.key !== undefined) setCircleKey(payload.coord, payload.key);
+
+    // the invite says where the circle lives — the member claim only
+    // exists on that server, regardless of what our primary is
+    const home = payload.relay ?? activeRelayUrl;
+    let r = requireRelay();
+    if (home !== null && home !== activeRelayUrl) {
+      const pooled = await poolConnect(home);
+      if (pooled === null) throw new Error(`join circle: can't reach ${home}`);
+      r = pooled;
+    }
 
     const res = await r.publish(buildMemberClaim({ coord: payload.coord, invite: payload.invite }));
     if (!res.ok) throw new Error(`join circle: ${res.reason}`);
@@ -360,9 +369,12 @@ export function createRealm(): Realm {
         name: "",
         tier: "hosted",
         members: [kp.pubkey],
+        ...(payload.relay !== undefined ? { homeRelay: payload.relay } : {}),
         inviteSecret: payload.invite,
       };
       $circles.setKey(payload.coord, circle);
+    } else if (payload.relay !== undefined && existing.homeRelay === undefined) {
+      $circles.setKey(payload.coord, { ...existing, homeRelay: payload.relay });
     }
     // (re)subscribe — idempotent: ingest dedupes, and a live sub for this
     // coord may already exist from a previous watch.
@@ -371,10 +383,23 @@ export function createRealm(): Realm {
   }
 
   function watchCircle(circle: Circle): void {
-    const r = requireRelay();
     const coord = circle.coord;
     if (watched.has(coord)) return;
     watched.add(coord);
+    // circles living on another server get a pooled connection; the
+    // subscription attaches once it lands
+    const home = circle.homeRelay ?? activeRelayUrl;
+    if (home !== null && home !== activeRelayUrl) {
+      void poolConnect(home).then((r) => {
+        if (r !== null) watchCircleOn(circle, r);
+      });
+      return;
+    }
+    watchCircleOn(circle, requireRelay());
+  }
+
+  function watchCircleOn(circle: Circle, r: KlkRelay): void {
+    const coord = circle.coord;
 
     // def + members + calendar events + rsvps — one live subscription
     const filters: Filter[] = [
@@ -959,8 +984,14 @@ export function createRealm(): Realm {
    */
   async function publishOrQueue(tpl: EventTemplate, coord?: string): Promise<void> {
     const kp = requireIdentity();
-    const r = relay;
-    if (r !== null && $connected.get()) {
+    // route to the circle's home relay when it lives on another server —
+    // the event only exists where the circle's members are watching
+    const home = coord !== undefined ? relayUrlForCircle(coord) : null;
+    let r = relay;
+    if (home !== null && home !== activeRelayUrl) {
+      r = (await poolConnect(home)) ?? relay;
+    }
+    if (r !== null) {
       const res = await r.publish(tpl);
       if (!res.ok) throw new Error(`publish: ${res.reason}`);
       return;
@@ -979,7 +1010,14 @@ export function createRealm(): Realm {
     for (const ev of pending) {
       // re-signing is deterministic (created_at frozen) — same id, so the
       // relay dedupe of replaceable kinds stays correct.
-      const res = await r.publish(ev);
+      // multi-relay: the event belongs where its circle lives
+      const atag = ev.tags.find((t) => t[0] === "a")?.[1];
+      const home = atag !== undefined ? relayUrlForCircle(atag) : null;
+      let target = r;
+      if (home !== null && home !== activeRelayUrl) {
+        target = (await poolConnect(home)) ?? r;
+      }
+      const res = await target.publish(ev);
       if (res.ok) done.add(ev.id);
     }
     if (done.size > 0) outboxRemove(done);

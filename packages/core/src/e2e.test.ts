@@ -424,4 +424,56 @@ describe.skipIf(!RUN)("v0 loop over a live relay", () => {
     await disconnect();
   });
 
+
+  it("cross-relay routing — guest on another server joins and posts", async () => {
+    const RELAY_B = process.env.KLK_RELAY_URL_B ?? "ws://localhost:3399";
+    const owner = generateKeypair();
+    const guest = generateKeypair();
+
+    // owner lives on relay A
+    await connect(owner, { relayUrl: RELAY_URL });
+    const circle = await createCircle("relay-a circle", "hosted");
+    await postEvent({
+      coord: circle.coord,
+      title: "owner event on A",
+      starts: Math.floor(Date.now() / 1000) + 3600,
+    });
+    const inviteFragment = inviteLinkFor(circle, "http://localhost").split("/join")[1]!;
+    expect(inviteFragment.length).toBeGreaterThan(10);
+    await disconnect();
+
+    // guest's PRIMARY is relay B — the circle lives on A. Joining must
+    // publish the member claim to A through the pool, not to B.
+    const { createRealm } = await import("./realm.ts");
+    const guestRealm = createRealm();
+    await guestRealm.connect(guest, { relayUrl: RELAY_B });
+    const joined = await guestRealm.joinCircle(inviteFragment);
+    expect(joined.coord).toBe(circle.coord);
+    expect(joined.homeRelay).toBe("ws://localhost:3334");
+
+    // guest posts — routed to relay A where the circle lives
+    await guestRealm.postEvent({
+      coord: circle.coord,
+      title: "guest cross-relay event",
+      starts: Math.floor(Date.now() / 1000) + 7200,
+    });
+    await wait(400);
+
+    // owner's server (A) is the source of truth: reconnect the singleton
+    // to A and confirm both the membership and the event are visible there
+    await connect(owner, { relayUrl: RELAY_URL });
+    await until(() => {
+      const c = $circles.get()[circle.coord];
+      return c !== undefined && c.members.includes(guest.pubkey);
+    });
+    await until(() =>
+      ($events.get()[circle.coord] ?? []).some((e) => e.title === "guest cross-relay event"),
+    );
+    // and the guest's own watch (pooled connection to A) sees the owner's event
+    await until(() =>
+      (guestRealm.$events.get()[circle.coord] ?? []).some((e) => e.title === "owner event on A"),
+    );
+    await guestRealm.disconnect();
+    await disconnect();
+  });
 });
