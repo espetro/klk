@@ -80,7 +80,9 @@ The handoff mechanism across hourly passes. Rules for the pass session:
 - [x] P0 event confirmation moment (success screen + invite CTA) —
       merged, E2E green (note: swept into the research-docs commit,
       sloppy hygiene, not a pattern to repeat)
-- [ ] P0 event page hierarchy: sticky RSVP, image-first layout, attendee faces
+- [x] P0 event page hierarchy — RSVP card prominent above the fold,
+  image-first cover, attendee facepile (sticky positioning deferred:
+  fragile cross-platform, prominent placement achieves the CTA goal)
 - [ ] P0 per-event visual identity (accent color from palette/cover)
 - [ ] Anonymous radius-bound discovery surface + per-event anonymous-attendance flag
 - [x] Agent Companion adversarial research →

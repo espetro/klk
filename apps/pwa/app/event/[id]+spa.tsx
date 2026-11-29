@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useStore } from "@nanostores/react";
 import { useLocalSearchParams, useParams } from "one";
-import { Button, Text, XStack, YStack } from "tamagui";
+import { Button, Image, Text, XStack, YStack } from "tamagui";
 import {
   $circles,
   $connected,
@@ -21,6 +21,7 @@ import {
   EmptyState,
   EventForm,
   EventMap,
+  Facepile,
   RsvpButtons,
   ShareActions,
   palette,
@@ -79,6 +80,15 @@ export default function EventDetail() {
 
   return (
     <YStack gap="$4" paddingTop="$6">
+      {event.image !== undefined ? (
+        <Image
+          source={{ uri: event.image }}
+          width="100%"
+          height={180}
+          borderRadius={12}
+          objectFit="cover"
+        />
+      ) : null}
       <YStack gap="$1">
         <Text fontSize={13} color={palette.muted} textTransform="uppercase" letterSpacing={0.6}>
           {circle?.name ?? coord.split(":")[2] ?? ""}
@@ -102,25 +112,17 @@ export default function EventDetail() {
             {event.location}
           </Text>
         ) : null}
-        <Text fontSize={13} color={palette.muted}>
-          {going} going
-        </Text>
+        <XStack gap="$2" alignItems="center">
+          <Facepile
+            pubkeys={rsvps.filter((r) => r.status === "yes").map((r) => r.pubkey)}
+            names={displayName}
+          />
+          <Text fontSize={13} color={palette.muted}>
+            {going} going
+          </Text>
+        </XStack>
       </YStack>
-      {event.geo !== undefined ? <EventMap events={[event]} /> : null}
-      {event.summary !== "" ? (
-        <Text fontSize={15} color={palette.ink} lineHeight={22}>
-          {event.summary}
-        </Text>
-      ) : null}
-      {circle !== undefined ? (
-        <ShareActions
-          url={inviteLinkFor(circle, APP_ORIGIN)}
-          title={event.title}
-          text={`${event.title} — join the circle to see the plan and RSVP`}
-          onCopied={notify}
-        />
-      ) : null}
-      <YStack gap="$2" paddingTop="$2">
+      <YStack gap="$2" padding="$3" borderWidth={1} borderColor={palette.border} borderRadius={10} backgroundColor={palette.surface}>
         <Text fontSize={13} color={palette.muted}>
           Your RSVP
         </Text>
@@ -154,6 +156,21 @@ export default function EventDetail() {
           </Text>
         )}
       </YStack>
+
+      {event.geo !== undefined ? <EventMap events={[event]} /> : null}
+      {event.summary !== "" ? (
+        <Text fontSize={15} color={palette.ink} lineHeight={22}>
+          {event.summary}
+        </Text>
+      ) : null}
+      {circle !== undefined ? (
+        <ShareActions
+          url={inviteLinkFor(circle, APP_ORIGIN)}
+          title={event.title}
+          text={`${event.title} — join the circle to see the plan and RSVP`}
+          onCopied={notify}
+        />
+      ) : null}
 
       {event.suggestable === true && connected && me !== null && me.pubkey !== event.pubkey ? (
         suggesting ? (
